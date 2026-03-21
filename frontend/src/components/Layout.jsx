@@ -91,10 +91,7 @@ export default function Layout() {
               </>
             ) : (
               <div className="flex gap-2">
-                <Link to="/login?tab=admin"
-                  className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-amber-400/70 hover:text-amber-400 border border-amber-500/20 hover:border-amber-500/40 bg-amber-500/5 hover:bg-amber-500/10 transition-all">
-                  <Lock size={11} /> Admin
-                </Link>
+             
                 <Link to="/login" className="btn-secondary text-sm py-2">Login</Link>
                 <Link to="/register" className="btn-primary text-sm py-2">Sign Up</Link>
               </div>
