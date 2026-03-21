@@ -3,132 +3,462 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { BookOpen, Download, Star, Shield, ShoppingCart, Filter, ChevronDown, FileText } from 'lucide-react';
+import {
+  BookOpen, Download, Shield, ShoppingCart, FileText,
+  SlidersHorizontal, Search, Star, Lock, CheckCircle, X
+} from 'lucide-react';
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const TYPE_TABS = [
+  { value: '',             label: 'All',           icon: '📚' },
+  { value: 'lecture_note', label: 'Lecture Notes', icon: '📝' },
+  { value: 'past_paper',   label: 'Past Papers',   icon: '📄' },
+  { value: 'slide',        label: 'Slides',        icon: '🖥️'  },
+];
+
+const FACULTIES = [
+  'Computing', 'Engineering', 'Science', 'Business', 'Medicine', 'Law', 'Arts & Humanities', 'Education',
+];
+
+const TYPE_STYLE = {
+  lecture_note: { bg: 'bg-ink-800/70',        text: 'text-ink-300',   label: 'Lecture Note' },
+  past_paper:   { bg: 'bg-amber-500/10',       text: 'text-amber-400', label: 'Past Paper'   },
+  slide:        { bg: 'bg-emerald-500/10',     text: 'text-emerald-400', label: 'Slide'      },
+  other:        { bg: 'bg-rose-500/10',        text: 'text-rose-400',  label: 'Other'        },
+};
+
+const TYPE_ICON = {
+  lecture_note: '📝',
+  past_paper:   '📄',
+  slide:        '🖥️',
+  other:        '📎',
+};
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
 
 const TrustBar = ({ score }) => (
   <div className="h-1 rounded-full bg-ink-800 overflow-hidden">
-    <div className="h-full rounded-full" style={{ width: `${score}%`, background: score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#f43f5e' }} />
+    <div
+      className="h-full rounded-full transition-all duration-500"
+      style={{
+        width: `${score}%`,
+        background: score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#f43f5e',
+      }}
+    />
   </div>
 );
 
-const typeLabel = { lecture_note: 'Lecture Note', past_paper: 'Past Paper', slide: 'Slide', other: 'Other' };
-const typeColors = { lecture_note: 'bg-ink-800 text-ink-300', past_paper: 'bg-amber-500/10 text-amber-400', slide: 'bg-emerald-500/10 text-emerald-400', other: 'bg-rose-500/10 text-rose-400' };
+const Stars = ({ rating }) => {
+  if (!rating) return null;
+  return (
+    <span className="flex items-center gap-0.5 text-amber-400 text-xs">
+      {'★'.repeat(Math.round(rating))}{'☆'.repeat(5 - Math.round(rating))}
+      <span className="text-ink-500 ml-1">{rating.toFixed(1)}</span>
+    </span>
+  );
+};
+
+const ResourceCard = ({ r, cart, addToCart, isPurchased }) => {
+  const ts = TYPE_STYLE[r.type] || TYPE_STYLE.other;
+  const alreadyInCart = cart.some(c => c._id === r._id);
+
+  return (
+    <div className="card card-hover flex flex-col overflow-hidden group">
+      {/* Coloured top strip */}
+      <div className={`h-1 w-full ${r.type === 'past_paper' ? 'bg-amber-500' : r.type === 'slide' ? 'bg-emerald-500' : 'bg-ink-500'}`} />
+
+      <div className="p-5 flex flex-col flex-1 gap-3">
+        {/* Type + verified badges */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={`badge text-xs ${ts.bg} ${ts.text}`}>
+            {TYPE_ICON[r.type]} {ts.label}
+          </span>
+          {r.isVerified && (
+            <span className="badge bg-emerald-500/10 text-emerald-400 text-xs flex items-center gap-1">
+              <CheckCircle size={9} /> Verified
+            </span>
+          )}
+          {r.isPremium && (
+            <span className="badge bg-amber-500/10 text-amber-400 text-xs flex items-center gap-1">
+              <Lock size={9} /> Premium
+            </span>
+          )}
+        </div>
+
+        {/* Title */}
+        <Link
+          to={`/resources/${r._id}`}
+          className="font-medium text-ink-100 hover:text-white leading-snug text-sm group-hover:underline underline-offset-2 flex-1"
+        >
+          {r.title}
+        </Link>
+
+        {/* Meta row */}
+        <div className="text-xs text-ink-500 space-y-0.5">
+          <div className="font-medium text-ink-400">{r.module}</div>
+          <div>{r.faculty} · Year {r.year} · Sem {r.semester}</div>
+        </div>
+
+        {/* Tags */}
+        {r.moduleTags?.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {r.moduleTags.slice(0, 3).map(t => (
+              <span key={t} className="badge bg-ink-800/50 text-ink-500 text-xs">{t}</span>
+            ))}
+          </div>
+        )}
+
+        {/* Stars */}
+        {r.avgRating > 0 && <Stars rating={r.avgRating} />}
+
+        {/* Trust + downloads */}
+        <div className="mt-auto space-y-1.5">
+          <div className="flex justify-between text-xs text-ink-500">
+            <span className="flex items-center gap-1">
+              <Download size={10} /> {r.downloads.toLocaleString()} downloads
+            </span>
+            <span className={`font-medium ${r.trustScore >= 80 ? 'text-emerald-400' : r.trustScore >= 50 ? 'text-amber-400' : 'text-rose-400'}`}>
+              {r.trustScore}%
+            </span>
+          </div>
+          <TrustBar score={r.trustScore} />
+        </div>
+
+        {/* Action */}
+        <div className="pt-1">
+          {r.isPremium ? (
+            isPurchased ? (
+              <a
+                href={r.fileUrl} target="_blank" rel="noreferrer"
+                className="btn-primary py-1.5 text-xs w-full flex items-center justify-center gap-1"
+              >
+                <Download size={11} /> Download (Purchased)
+              </a>
+            ) : (
+              <div className="flex gap-2">
+                <span className="badge bg-amber-500/10 text-amber-400 self-center">LKR {r.price}</span>
+                <button
+                  onClick={() => { addToCart(r); toast.success('Added to cart!'); }}
+                  disabled={alreadyInCart}
+                  className="btn-secondary py-1.5 text-xs flex-1 flex items-center justify-center gap-1"
+                >
+                  <ShoppingCart size={11} />
+                  {alreadyInCart ? 'In Cart' : 'Add to Cart'}
+                </button>
+              </div>
+            )
+          ) : (
+            <Link
+              to={`/resources/${r._id}`}
+              className="btn-secondary py-1.5 text-xs w-full flex items-center justify-center gap-1.5"
+            >
+              <Download size={11} /> Free Download
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ResourcesPage() {
   const { user, cart, addToCart } = useAuth();
-  const [resources, setResources] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [filters, setFilters] = useState({ type: '', faculty: '', year: '', semester: '', isPremium: '' });
+
+  const [resources, setResources]   = useState([]);
+  const [loading, setLoading]       = useState(true);
+  const [page, setPage]             = useState(1);
+  const [pages, setPages]           = useState(1);
+  const [total, setTotal]           = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
+
+  const [activeType, setActiveType]   = useState('');
+  const [facultySearch, setFacultySearch] = useState('');
+  const [filters, setFilters] = useState({
+    faculty: '', year: '', semester: '', isPremium: '', sortBy: '-createdAt',
+  });
 
   const fetchResources = useCallback(async () => {
     setLoading(true);
     try {
-      const params = { page, limit: 12, ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) };
+      const params = {
+        page, limit: 12,
+        ...(activeType               ? { type: activeType }               : {}),
+        ...(filters.faculty          ? { faculty: filters.faculty }        : {}),
+        ...(filters.year             ? { year: filters.year }              : {}),
+        ...(filters.semester         ? { semester: filters.semester }      : {}),
+        ...(filters.isPremium        ? { isPremium: filters.isPremium }    : {}),
+      };
       const res = await axios.get('/api/resources', { params });
       setResources(res.data.resources);
       setPages(res.data.pages);
-    } catch { toast.error('Failed to load resources'); }
-    finally { setLoading(false); }
-  }, [page, filters]);
+      setTotal(res.data.total);
+    } catch {
+      toast.error('Failed to load resources');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, activeType, filters]);
 
   useEffect(() => { fetchResources(); }, [fetchResources]);
 
-  const handleFilter = (key, val) => { setFilters(f => ({ ...f, [key]: val })); setPage(1); };
+  // Reset page when type/filters change
+  const handleTypeTab = (val) => { setActiveType(val); setPage(1); };
+  const handleFilter  = (key, val) => { setFilters(f => ({ ...f, [key]: val })); setPage(1); };
 
-  const isPurchased = (r) => user?.purchasedResources?.some(p => (p._id || p) === r._id);
+  const clearFilters = () => {
+    setFilters({ faculty: '', year: '', semester: '', isPremium: '', sortBy: '-createdAt' });
+    setFacultySearch('');
+    setPage(1);
+  };
+
+  const hasActiveFilters = Object.entries(filters).some(([k, v]) => k !== 'sortBy' && v);
+
+  const isPurchased = (r) =>
+    user?.purchasedResources?.some(p => (p._id || p) === r._id);
+
+  // Counts by type for tab badges (approximated from current results + total)
+  const countsByType = {
+    '':             total,
+    'lecture_note': resources.filter(r => r.type === 'lecture_note').length,
+    'past_paper':   resources.filter(r => r.type === 'past_paper').length,
+    'slide':        resources.filter(r => r.type === 'slide').length,
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div className="flex items-center justify-between">
+
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-display font-bold text-ink-100">Resources</h1>
-          <p className="text-ink-500 mt-1">Browse lecture notes, past papers & slides</p>
+          <p className="text-ink-500 mt-1 text-sm">
+            Browse lecture notes, past papers &amp; slides — {total} resources available
+          </p>
         </div>
-        {user && <Link to="/upload" className="btn-primary flex items-center gap-2"><BookOpen size={15} /> Upload</Link>}
+        {user && (
+          <Link to="/upload" className="btn-primary flex items-center gap-2 shrink-0">
+            <BookOpen size={15} /> Upload
+          </Link>
+        )}
       </div>
 
-      {/* Filters */}
-      <div className="card p-4 flex flex-wrap gap-3 items-center">
-        <Filter size={16} className="text-ink-500" />
-        {[
-          { key: 'type', label: 'Type', opts: [['', 'All Types'], ['lecture_note', 'Lecture Notes'], ['past_paper', 'Past Papers'], ['slide', 'Slides']] },
-          { key: 'year', label: 'Year', opts: [['', 'All Years'], ...Array.from({ length: 5 }, (_, i) => [String(i+1), `Year ${i+1}`])] },
-          { key: 'semester', label: 'Semester', opts: [['', 'All Semesters'], ['1', 'Semester 1'], ['2', 'Semester 2']] },
-          { key: 'isPremium', label: 'Access', opts: [['', 'All'], ['false', 'Free'], ['true', 'Premium']] },
-        ].map(({ key, opts }) => (
-          <select key={key} className="input py-1.5 w-auto text-sm" value={filters[key]} onChange={e => handleFilter(key, e.target.value)}>
-            {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+      {/* ── Type Tabs ── */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {TYPE_TABS.map(tab => (
+          <button
+            key={tab.value}
+            onClick={() => handleTypeTab(tab.value)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-150 border ${
+              activeType === tab.value
+                ? 'bg-ink-800 border-ink-600 text-ink-100 shadow-sm'
+                : 'bg-ink-950/50 border-ink-800/60 text-ink-400 hover:text-ink-200 hover:border-ink-700'
+            }`}
+          >
+            <span>{tab.icon}</span>
+            {tab.label}
+          </button>
         ))}
+
+        <div className="ml-auto shrink-0">
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${
+              showFilters || hasActiveFilters
+                ? 'bg-ink-700 border-ink-600 text-ink-100'
+                : 'bg-ink-950/50 border-ink-800/60 text-ink-400 hover:text-ink-200'
+            }`}
+          >
+            <SlidersHorizontal size={14} />
+            Filters
+            {hasActiveFilters && (
+              <span className="w-4 h-4 bg-ink-400 text-ink-950 rounded-full text-xs flex items-center justify-center font-bold">
+                {Object.values(filters).filter((v, i) => i < 4 && v).length}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Grid */}
-      {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array(6).fill(0).map((_, i) => <div key={i} className="card h-48 animate-pulse bg-ink-900/30" />)}
-        </div>
-      ) : resources.length === 0 ? (
-        <div className="text-center py-20 text-ink-500">
-          <FileText size={40} className="mx-auto mb-3 opacity-40" />
-          <p>No resources found</p>
-        </div>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {resources.map(r => (
-            <div key={r._id} className="card card-hover p-5 space-y-4 flex flex-col">
-              <div className="flex items-start justify-between gap-2">
-                <Link to={`/resources/${r._id}`} className="font-medium text-ink-100 hover:text-ink-200 leading-snug flex-1">{r.title}</Link>
-                <span className={`badge shrink-0 ${typeColors[r.type] || 'bg-ink-800 text-ink-400'}`}>{typeLabel[r.type] || r.type}</span>
+      {/* ── Filter Panel ── */}
+      {showFilters && (
+        <div className="card p-5 space-y-4 animate-fade-up">
+          <div className="flex items-center justify-between">
+            <h3 className="text-ink-300 font-medium text-sm">Filter Resources</h3>
+            {hasActiveFilters && (
+              <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300">
+                <X size={12} /> Clear all
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {/* Faculty search */}
+            <div className="sm:col-span-2">
+              <label className="block text-ink-500 text-xs mb-1.5">Faculty</label>
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-600" />
+                <input
+                  className="input py-2 pl-8 text-sm"
+                  placeholder="Search faculty..."
+                  value={facultySearch}
+                  onChange={e => {
+                    setFacultySearch(e.target.value);
+                    handleFilter('faculty', e.target.value);
+                  }}
+                />
               </div>
-              <div className="space-y-1 text-xs text-ink-500">
-                <div>{r.faculty} · Year {r.year} · Sem {r.semester}</div>
-                <div className="text-ink-400">{r.module}</div>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {r.moduleTags?.slice(0, 3).map(t => <span key={t} className="badge bg-ink-800/60 text-ink-400 text-xs">{t}</span>)}
-              </div>
-              <div className="space-y-1 mt-auto">
-                <div className="flex justify-between text-xs text-ink-500">
-                  <span className="flex items-center gap-1">
-                    {r.isVerified && <Shield size={10} className="text-emerald-400" />}
-                    <Download size={10} /> {r.downloads}
-                  </span>
-                  <span className="text-ink-400 font-medium">Trust: {r.trustScore}%</span>
-                </div>
-                <TrustBar score={r.trustScore} />
-              </div>
-              <div className="flex items-center justify-between mt-auto">
-                {r.isPremium ? (
-                  <div className="flex items-center gap-2 w-full">
-                    <span className="badge bg-amber-500/10 text-amber-400">LKR {r.price}</span>
-                    {isPurchased(r) ? (
-                      <a href={r.fileUrl} target="_blank" rel="noreferrer" className="btn-primary py-1.5 text-xs flex-1 text-center">Download</a>
-                    ) : (
-                      <button onClick={() => { addToCart(r); toast.success('Added to cart'); }} className="btn-secondary py-1.5 text-xs flex-1 flex items-center justify-center gap-1" disabled={cart.some(c => c._id === r._id)}>
-                        <ShoppingCart size={11} /> {cart.some(c => c._id === r._id) ? 'In Cart' : 'Add to Cart'}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <Link to={`/resources/${r._id}`} className="btn-secondary py-1.5 text-xs flex items-center gap-1.5">
-                    <Download size={11} /> Free Download
-                  </Link>
-                )}
+              {/* Quick faculty buttons */}
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {FACULTIES.map(f => (
+                  <button
+                    key={f}
+                    onClick={() => { setFacultySearch(f); handleFilter('faculty', f); }}
+                    className={`badge text-xs cursor-pointer transition-all ${
+                      filters.faculty === f
+                        ? 'bg-ink-500 text-white'
+                        : 'bg-ink-800/60 text-ink-400 hover:bg-ink-700 hover:text-ink-200'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
               </div>
             </div>
+
+            {/* Year */}
+            <div>
+              <label className="block text-ink-500 text-xs mb-1.5">Year</label>
+              <select className="input py-2 text-sm" value={filters.year} onChange={e => handleFilter('year', e.target.value)}>
+                <option value="">All Years</option>
+                {[1, 2, 3, 4, 5].map(y => <option key={y} value={y}>Year {y}</option>)}
+              </select>
+            </div>
+
+            {/* Semester */}
+            <div>
+              <label className="block text-ink-500 text-xs mb-1.5">Semester</label>
+              <select className="input py-2 text-sm" value={filters.semester} onChange={e => handleFilter('semester', e.target.value)}>
+                <option value="">All Semesters</option>
+                <option value="1">Semester 1</option>
+                <option value="2">Semester 2</option>
+              </select>
+            </div>
+
+            {/* Access */}
+            <div>
+              <label className="block text-ink-500 text-xs mb-1.5">Access</label>
+              <select className="input py-2 text-sm" value={filters.isPremium} onChange={e => handleFilter('isPremium', e.target.value)}>
+                <option value="">All</option>
+                <option value="false">Free Only</option>
+                <option value="true">Premium Only</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Active Filter Pills ── */}
+      {hasActiveFilters && (
+        <div className="flex flex-wrap gap-2 items-center">
+          <span className="text-ink-600 text-xs">Active filters:</span>
+          {filters.faculty && (
+            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+              {filters.faculty}
+              <button onClick={() => { setFacultySearch(''); handleFilter('faculty', ''); }}><X size={10} /></button>
+            </span>
+          )}
+          {filters.year && (
+            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+              Year {filters.year}
+              <button onClick={() => handleFilter('year', '')}><X size={10} /></button>
+            </span>
+          )}
+          {filters.semester && (
+            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+              Sem {filters.semester}
+              <button onClick={() => handleFilter('semester', '')}><X size={10} /></button>
+            </span>
+          )}
+          {filters.isPremium && (
+            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+              {filters.isPremium === 'true' ? 'Premium' : 'Free'}
+              <button onClick={() => handleFilter('isPremium', '')}><X size={10} /></button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* ── Grid ── */}
+      {loading ? (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {Array(8).fill(0).map((_, i) => (
+            <div key={i} className="card h-64 animate-pulse bg-ink-900/30" />
+          ))}
+        </div>
+      ) : resources.length === 0 ? (
+        <div className="text-center py-24 text-ink-500 space-y-3">
+          <FileText size={48} className="mx-auto opacity-30" />
+          <p className="text-lg">No resources found</p>
+          <p className="text-sm text-ink-600">Try adjusting your filters or search terms</p>
+          {hasActiveFilters && (
+            <button onClick={clearFilters} className="btn-secondary text-sm mt-2">Clear Filters</button>
+          )}
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {resources.map(r => (
+            <ResourceCard
+              key={r._id}
+              r={r}
+              cart={cart}
+              addToCart={addToCart}
+              isPurchased={isPurchased(r)}
+            />
           ))}
         </div>
       )}
 
-      {/* Pagination */}
+      {/* ── Pagination ── */}
       {pages > 1 && (
-        <div className="flex justify-center gap-2">
-          {Array.from({ length: pages }, (_, i) => i + 1).map(p => (
-            <button key={p} onClick={() => setPage(p)} className={`w-9 h-9 rounded-lg text-sm font-medium transition-all ${p === page ? 'bg-ink-500 text-white' : 'btn-secondary'}`}>{p}</button>
-          ))}
+        <div className="flex justify-center items-center gap-2 pt-4">
+          <button
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            disabled={page === 1}
+            className="btn-secondary text-sm px-4 py-2 disabled:opacity-40"
+          >
+            ← Prev
+          </button>
+          <div className="flex gap-1">
+            {Array.from({ length: pages }, (_, i) => i + 1).map(p => (
+              <button
+                key={p}
+                onClick={() => setPage(p)}
+                className={`w-9 h-9 rounded-lg text-sm font-medium transition-all ${
+                  p === page ? 'bg-ink-500 text-white' : 'btn-secondary'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => setPage(p => Math.min(pages, p + 1))}
+            disabled={page === pages}
+            className="btn-secondary text-sm px-4 py-2 disabled:opacity-40"
+          >
+            Next →
+          </button>
         </div>
+      )}
+
+      {/* ── Result count ── */}
+      {!loading && resources.length > 0 && (
+        <p className="text-center text-ink-600 text-xs">
+          Showing {(page - 1) * 12 + 1}–{Math.min(page * 12, total)} of {total} resources
+        </p>
       )}
     </div>
   );
