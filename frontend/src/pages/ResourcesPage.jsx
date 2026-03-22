@@ -22,7 +22,7 @@ const FACULTIES = [
 ];
 
 const TYPE_STYLE = {
-  lecture_note: { bg: 'bg-ink-800/70',        text: 'text-ink-300',   label: 'Lecture Note' },
+  lecture_note: { bg: 'bg-green-100/70',        text: 'text-green-700',   label: 'Lecture Note' },
   past_paper:   { bg: 'bg-amber-500/10',       text: 'text-amber-400', label: 'Past Paper'   },
   slide:        { bg: 'bg-emerald-500/10',     text: 'text-emerald-400', label: 'Slide'      },
   other:        { bg: 'bg-rose-500/10',        text: 'text-rose-400',  label: 'Other'        },
@@ -38,7 +38,7 @@ const TYPE_ICON = {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 const TrustBar = ({ score }) => (
-  <div className="h-1 rounded-full bg-ink-800 overflow-hidden">
+  <div className="h-1 rounded-full bg-green-100 overflow-hidden">
     <div
       className="h-full rounded-full transition-all duration-500"
       style={{
@@ -54,7 +54,7 @@ const Stars = ({ rating }) => {
   return (
     <span className="flex items-center gap-0.5 text-amber-400 text-xs">
       {'★'.repeat(Math.round(rating))}{'☆'.repeat(5 - Math.round(rating))}
-      <span className="text-ink-500 ml-1">{rating.toFixed(1)}</span>
+      <span className="text-green-500 ml-1">{rating.toFixed(1)}</span>
     </span>
   );
 };
@@ -66,7 +66,7 @@ const ResourceCard = ({ r, cart, addToCart, isPurchased }) => {
   return (
     <div className="card card-hover flex flex-col overflow-hidden group">
       {/* Coloured top strip */}
-      <div className={`h-1 w-full ${r.type === 'past_paper' ? 'bg-amber-500' : r.type === 'slide' ? 'bg-emerald-500' : 'bg-ink-500'}`} />
+      <div className={`h-1 w-full ${r.type === 'past_paper' ? 'bg-amber-500' : r.type === 'slide' ? 'bg-emerald-500' : 'bg-teal-600'}`} />
 
       <div className="p-5 flex flex-col flex-1 gap-3">
         {/* Type + verified badges */}
@@ -89,14 +89,14 @@ const ResourceCard = ({ r, cart, addToCart, isPurchased }) => {
         {/* Title */}
         <Link
           to={`/resources/${r._id}`}
-          className="font-medium text-ink-100 hover:text-white leading-snug text-sm group-hover:underline underline-offset-2 flex-1"
+          className="font-medium text-green-900 hover:text-white leading-snug text-sm group-hover:underline underline-offset-2 flex-1"
         >
           {r.title}
         </Link>
 
         {/* Meta row */}
-        <div className="text-xs text-ink-500 space-y-0.5">
-          <div className="font-medium text-ink-400">{r.module}</div>
+        <div className="text-xs text-green-500 space-y-0.5">
+          <div className="font-medium text-green-600">{r.module}</div>
           <div>{r.faculty} · Year {r.year} · Sem {r.semester}</div>
         </div>
 
@@ -104,7 +104,7 @@ const ResourceCard = ({ r, cart, addToCart, isPurchased }) => {
         {r.moduleTags?.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {r.moduleTags.slice(0, 3).map(t => (
-              <span key={t} className="badge bg-ink-800/50 text-ink-500 text-xs">{t}</span>
+              <span key={t} className="badge bg-green-100/50 text-green-500 text-xs">{t}</span>
             ))}
           </div>
         )}
@@ -114,7 +114,7 @@ const ResourceCard = ({ r, cart, addToCart, isPurchased }) => {
 
         {/* Trust + downloads */}
         <div className="mt-auto space-y-1.5">
-          <div className="flex justify-between text-xs text-ink-500">
+          <div className="flex justify-between text-xs text-green-500">
             <span className="flex items-center gap-1">
               <Download size={10} /> {r.downloads.toLocaleString()} downloads
             </span>
@@ -233,8 +233,8 @@ export default function ResourcesPage() {
       {/* ── Header ── */}
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold text-ink-100">Resources</h1>
-          <p className="text-ink-500 mt-1 text-sm">
+          <h1 className="text-3xl font-display font-bold text-green-900">Resources</h1>
+          <p className="text-green-500 mt-1 text-sm">
             Browse lecture notes, past papers &amp; slides — {total} resources available
           </p>
         </div>
@@ -253,8 +253,8 @@ export default function ResourcesPage() {
             onClick={() => handleTypeTab(tab.value)}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-150 border ${
               activeType === tab.value
-                ? 'bg-ink-800 border-ink-600 text-ink-100 shadow-sm'
-                : 'bg-ink-950/50 border-ink-800/60 text-ink-400 hover:text-ink-200 hover:border-ink-700'
+                ? 'bg-green-100 border-teal-400 text-green-900 shadow-sm'
+                : 'bg-white border-green-200 text-green-600 hover:text-green-800 hover:border-green-300'
             }`}
           >
             <span>{tab.icon}</span>
@@ -267,14 +267,14 @@ export default function ResourcesPage() {
             onClick={() => setShowFilters(!showFilters)}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${
               showFilters || hasActiveFilters
-                ? 'bg-ink-700 border-ink-600 text-ink-100'
-                : 'bg-ink-950/50 border-ink-800/60 text-ink-400 hover:text-ink-200'
+                ? 'bg-green-200 border-teal-400 text-green-900'
+                : 'bg-white border-green-200 text-green-600 hover:text-green-800'
             }`}
           >
             <SlidersHorizontal size={14} />
             Filters
             {hasActiveFilters && (
-              <span className="w-4 h-4 bg-ink-400 text-ink-950 rounded-full text-xs flex items-center justify-center font-bold">
+              <span className="w-4 h-4 bg-teal-600 text-green-900 rounded-full text-xs flex items-center justify-center font-bold">
                 {Object.values(filters).filter((v, i) => i < 4 && v).length}
               </span>
             )}
@@ -286,7 +286,7 @@ export default function ResourcesPage() {
       {showFilters && (
         <div className="card p-5 space-y-4 animate-fade-up">
           <div className="flex items-center justify-between">
-            <h3 className="text-ink-300 font-medium text-sm">Filter Resources</h3>
+            <h3 className="text-green-700 font-medium text-sm">Filter Resources</h3>
             {hasActiveFilters && (
               <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300">
                 <X size={12} /> Clear all
@@ -297,9 +297,9 @@ export default function ResourcesPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {/* Faculty search */}
             <div className="sm:col-span-2">
-              <label className="block text-ink-500 text-xs mb-1.5">Faculty</label>
+              <label className="block text-green-500 text-xs mb-1.5">Faculty</label>
               <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-600" />
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-green-400" />
                 <input
                   className="input py-2 pl-8 text-sm"
                   placeholder="Search faculty..."
@@ -318,8 +318,8 @@ export default function ResourcesPage() {
                     onClick={() => { setFacultySearch(f); handleFilter('faculty', f); }}
                     className={`badge text-xs cursor-pointer transition-all ${
                       filters.faculty === f
-                        ? 'bg-ink-500 text-white'
-                        : 'bg-ink-800/60 text-ink-400 hover:bg-ink-700 hover:text-ink-200'
+                        ? 'bg-teal-600 text-white'
+                        : 'bg-green-50 text-green-600 hover:bg-green-200 hover:text-green-800'
                     }`}
                   >
                     {f}
@@ -330,7 +330,7 @@ export default function ResourcesPage() {
 
             {/* Year */}
             <div>
-              <label className="block text-ink-500 text-xs mb-1.5">Year</label>
+              <label className="block text-green-500 text-xs mb-1.5">Year</label>
               <select className="input py-2 text-sm" value={filters.year} onChange={e => handleFilter('year', e.target.value)}>
                 <option value="">All Years</option>
                 {[1, 2, 3, 4, 5].map(y => <option key={y} value={y}>Year {y}</option>)}
@@ -339,7 +339,7 @@ export default function ResourcesPage() {
 
             {/* Semester */}
             <div>
-              <label className="block text-ink-500 text-xs mb-1.5">Semester</label>
+              <label className="block text-green-500 text-xs mb-1.5">Semester</label>
               <select className="input py-2 text-sm" value={filters.semester} onChange={e => handleFilter('semester', e.target.value)}>
                 <option value="">All Semesters</option>
                 <option value="1">Semester 1</option>
@@ -349,7 +349,7 @@ export default function ResourcesPage() {
 
             {/* Access */}
             <div>
-              <label className="block text-ink-500 text-xs mb-1.5">Access</label>
+              <label className="block text-green-500 text-xs mb-1.5">Access</label>
               <select className="input py-2 text-sm" value={filters.isPremium} onChange={e => handleFilter('isPremium', e.target.value)}>
                 <option value="">All</option>
                 <option value="false">Free Only</option>
@@ -363,27 +363,27 @@ export default function ResourcesPage() {
       {/* ── Active Filter Pills ── */}
       {hasActiveFilters && (
         <div className="flex flex-wrap gap-2 items-center">
-          <span className="text-ink-600 text-xs">Active filters:</span>
+          <span className="text-green-400 text-xs">Active filters:</span>
           {filters.faculty && (
-            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+            <span className="badge bg-green-200 text-green-700 flex items-center gap-1 text-xs">
               {filters.faculty}
               <button onClick={() => { setFacultySearch(''); handleFilter('faculty', ''); }}><X size={10} /></button>
             </span>
           )}
           {filters.year && (
-            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+            <span className="badge bg-green-200 text-green-700 flex items-center gap-1 text-xs">
               Year {filters.year}
               <button onClick={() => handleFilter('year', '')}><X size={10} /></button>
             </span>
           )}
           {filters.semester && (
-            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+            <span className="badge bg-green-200 text-green-700 flex items-center gap-1 text-xs">
               Sem {filters.semester}
               <button onClick={() => handleFilter('semester', '')}><X size={10} /></button>
             </span>
           )}
           {filters.isPremium && (
-            <span className="badge bg-ink-700 text-ink-300 flex items-center gap-1 text-xs">
+            <span className="badge bg-green-200 text-green-700 flex items-center gap-1 text-xs">
               {filters.isPremium === 'true' ? 'Premium' : 'Free'}
               <button onClick={() => handleFilter('isPremium', '')}><X size={10} /></button>
             </span>
@@ -395,14 +395,14 @@ export default function ResourcesPage() {
       {loading ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {Array(8).fill(0).map((_, i) => (
-            <div key={i} className="card h-64 animate-pulse bg-ink-900/30" />
+            <div key={i} className="card h-64 animate-pulse bg-green-50/30" />
           ))}
         </div>
       ) : resources.length === 0 ? (
-        <div className="text-center py-24 text-ink-500 space-y-3">
+        <div className="text-center py-24 text-green-500 space-y-3">
           <FileText size={48} className="mx-auto opacity-30" />
           <p className="text-lg">No resources found</p>
-          <p className="text-sm text-ink-600">Try adjusting your filters or search terms</p>
+          <p className="text-sm text-green-400">Try adjusting your filters or search terms</p>
           {hasActiveFilters && (
             <button onClick={clearFilters} className="btn-secondary text-sm mt-2">Clear Filters</button>
           )}
@@ -437,7 +437,7 @@ export default function ResourcesPage() {
                 key={p}
                 onClick={() => setPage(p)}
                 className={`w-9 h-9 rounded-lg text-sm font-medium transition-all ${
-                  p === page ? 'bg-ink-500 text-white' : 'btn-secondary'
+                  p === page ? 'bg-teal-600 text-white' : 'btn-secondary'
                 }`}
               >
                 {p}
@@ -456,7 +456,7 @@ export default function ResourcesPage() {
 
       {/* ── Result count ── */}
       {!loading && resources.length > 0 && (
-        <p className="text-center text-ink-600 text-xs">
+        <p className="text-center text-green-400 text-xs">
           Showing {(page - 1) * 12 + 1}–{Math.min(page * 12, total)} of {total} resources
         </p>
       )}
