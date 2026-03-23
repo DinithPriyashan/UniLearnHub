@@ -329,8 +329,6 @@ export default function AdminPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-
-      {/* Page header */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
           <Shield size={20} className="text-amber-600" />
@@ -341,7 +339,7 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* Tab bar */}
+      {/* Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)}
@@ -403,97 +401,67 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ── Manage Resources (Edit + Delete) ── */}
-      {tab === 'manage' && (
-        <div className="space-y-4">
-
-          {/* Search + filter bar */}
-          <div className="card p-4 flex flex-wrap gap-3 items-center">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-green-400" />
-              <input className="input pl-8 py-2 text-sm" placeholder="Search title or module..."
-                value={resSearch}
-                onChange={e => { setResSearch(e.target.value); setResPage(1); }} />
-            </div>
-            <select className="input py-2 text-sm w-40" value={resTypeFilter}
-              onChange={e => { setResTypeFilter(e.target.value); setResPage(1); }}>
-              <option value="">All Types</option>
-              {TYPE_OPTS.map(t => <option key={t} value={t}>{t.replace('_',' ')}</option>)}
-            </select>
-            <span className="text-green-500 text-sm whitespace-nowrap">{resTotal} resources</span>
-          </div>
-
-          {/* Resource list */}
-          {loading ? (
-            <div className="space-y-3">
-              {Array(5).fill(0).map((_,i) => <div key={i} className="card h-20 animate-pulse" />)}
-            </div>
-          ) : allResources.length === 0 ? (
-            <div className="text-center py-16 text-green-500">
-              <FileText size={40} className="mx-auto mb-3 opacity-30" />
-              <p>No resources found</p>
-            </div>
-          ) : (
-            <div className="card divide-y divide-green-100">
-              {allResources.map(r => (
-                <div key={r._id} className="flex items-center gap-4 p-4 hover:bg-green-50/50 transition-all">
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-green-900 text-sm truncate">{r.title}</span>
-                      <span className={`badge text-xs ${STATUS_COLORS[r.status] || 'bg-green-50 text-green-600'}`}>
-                        {r.status}
-                      </span>
-                      {r.isPremium && (
-                        <span className="badge bg-amber-50 text-amber-700 text-xs flex items-center gap-1">
-                          <Lock size={9} /> LKR {r.price}
-                        </span>
-                      )}
-                      {r.isVerified && (
-                        <span className="badge bg-emerald-50 text-emerald-700 text-xs flex items-center gap-1">
-                          <CheckCircle size={9} /> Verified
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-green-500 text-xs mt-0.5">
-                      {r.type?.replace('_',' ')} · {r.module} · {r.faculty} · Year {r.year}
-                      {r.uploader && <span> · by {r.uploader.name}</span>}
-                    </div>
+      {/* Pending Resources */}
+      {tab==='resources' && (
+        <div className="space-y-3">
+          {loading ? <div className="text-green-500 text-center py-10">Loading...</div>
+            : pendingResources.length===0 ? <div className="text-center py-10 text-green-500">No pending resources</div>
+            : pendingResources.map(r => (
+              <div key={r._id} className="card p-5 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1">
+                    <h3 className="font-medium text-green-900">{r.title}</h3>
+                    <p className="text-green-600 text-sm mt-0.5">{r.faculty} · {r.module} · Year {r.year}</p>
+                    <p className="text-green-500 text-xs mt-0.5">by {r.uploader?.name} ({r.uploader?.email})</p>
                   </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => setEditTarget(r)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-700 hover:bg-teal-100 text-xs font-medium transition-all">
-                      <Edit2 size={12} /> Edit
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <button onClick={() => updateResourceStatus(r._id,'approved')}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-sm">
+                      <CheckCircle size={13} /> Approve
                     </button>
-                    <button
-                      onClick={() => setDeleteTarget(r)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-xs font-medium transition-all">
-                      <Trash2 size={12} /> Delete
+                    <button onClick={() => updateResourceStatus(r._id,'rejected')}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-sm">
+                      <XCircle size={13} /> Reject
+                    </button>
+                    <button onClick={() => verifyResource(r._id)}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-sm">
+                      <Star size={13} /> Verify
+                    </button>
+                    <button onClick={() => deleteResource(r._id)}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-500 text-sm">
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
+                <div className="text-xs text-green-500">
+                  {r.type?.replace('_',' ')} · {r.isPremium ? `Premium LKR ${r.price}` : 'Free'} · {r.reports?.length||0} reports
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
 
-          {/* Pagination */}
-          {resPages > 1 && (
-            <div className="flex justify-center items-center gap-2">
-              <button onClick={() => setResPage(p => Math.max(1, p-1))} disabled={resPage===1}
-                className="p-2 btn-secondary rounded-lg disabled:opacity-40">
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-green-600 text-sm">Page {resPage} of {resPages}</span>
-              <button onClick={() => setResPage(p => Math.min(resPages, p+1))} disabled={resPage===resPages}
-                className="p-2 btn-secondary rounded-lg disabled:opacity-40">
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
+      {/* Reported Questions */}
+      {tab==='questions' && (
+        <div className="space-y-3">
+          {reportedQuestions.length===0
+            ? <div className="text-center py-10 text-green-500">No reported questions</div>
+            : reportedQuestions.map(q => (
+              <div key={q._id} className="card p-5 space-y-3">
+                <h3 className="font-medium text-green-900">{q.title}</h3>
+                <p className="text-green-500 text-sm">by {q.author?.name} · {q.reports?.length} reports</p>
+                <div className="flex gap-2">
+                  <button onClick={() => moderateQuestion(q._id,'active')}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+                    <CheckCircle size={13} /> Keep
+                  </button>
+                  <button onClick={() => moderateQuestion(q._id,'removed')}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-sm">
+                    <XCircle size={13} /> Remove
+                  </button>
+                </div>
+              </div>
+            ))}
         </div>
       )}
 
