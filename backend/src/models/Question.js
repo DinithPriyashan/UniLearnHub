@@ -24,8 +24,15 @@ const questionSchema = new mongoose.Schema({
   upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   views: { type: Number, default: 0 },
   isClosed: { type: Boolean, default: false },
-  reports: [{ user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, reason: String }],
-  status: { type: String, enum: ['active', 'moderated', 'removed'], default: 'active' },
+  reports: [{
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    reason: String
+  }],
+  status: {
+    type: String,
+    enum: ['active', 'moderated', 'removed'],
+    default: 'active'
+  },
   similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
 }, { timestamps: true });
 
