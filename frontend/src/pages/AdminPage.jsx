@@ -15,16 +15,23 @@ export default function AdminPage() {
   const [users, setUsers]                     = useState([]);
   const [loading, setLoading]                 = useState(false);
 
+  const timeAgo = (date) => {
+    const now = new Date();
+    const past = new Date(date);
+    const diff = Math.floor((now - past) / 1000);
+
+    if (diff < 60) return `${diff}s ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)} mins ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`;
+    return `${Math.floor(diff / 86400)} days ago`;
+  };
+
   useEffect(() => {
     if (tab==='dashboard') {
       axios.get('/api/analytics/admin').then(res => setAnalytics(res.data)).catch(()=>{});
     } else if (tab==='resources') {
       setLoading(true);
-      axios.get('/api/admin/resources/pending').then(res=>{setPendingResources(res.data.resources);setLoading(false);}).catch(()=>setLoading(false));
-    } else if (tab==='questions') {
-      axios.get('/api/admin/questions/reported').then(res=>setReportedQuestions(res.data.questions)).catch(()=>{});
-    } else if (tab==='users') {
-      axios.get('/api/admin/users').then(res=>setUsers(res.data.users)).catch(()=>{});
+
     }
   }, [tab]);
 
@@ -67,6 +74,7 @@ export default function AdminPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
           <Shield size={20} className="text-amber-600" />
@@ -77,14 +85,10 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {tabs.map(({ id, label, icon:Icon }) => (
           <button key={id} onClick={() => setTab(id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all border
-              ${tab===id
-                ? 'bg-teal-600 text-white border-teal-600'
-                : 'bg-white border-green-200 text-green-700 hover:bg-green-50 hover:border-green-300'}`}>
+ sub-main
             <Icon size={15} /> {label}
           </button>
         ))}
@@ -145,12 +149,14 @@ export default function AdminPage() {
             : pendingResources.length===0 ? <div className="text-center py-10 text-green-500">No pending resources</div>
             : pendingResources.map(r => (
               <div key={r._id} className="card p-5 space-y-3">
+
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1">
                     <h3 className="font-medium text-green-900">{r.title}</h3>
                     <p className="text-green-600 text-sm mt-0.5">{r.faculty} · {r.module} · Year {r.year}</p>
                     <p className="text-green-500 text-xs mt-0.5">by {r.uploader?.name} ({r.uploader?.email})</p>
                   </div>
+
                   <div className="flex flex-wrap gap-2 shrink-0">
                     <button onClick={() => updateResourceStatus(r._id,'approved')}
                       className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-sm">
@@ -160,23 +166,22 @@ export default function AdminPage() {
                       className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-sm">
                       <XCircle size={13} /> Reject
                     </button>
+
                     <button onClick={() => verifyResource(r._id)}
                       className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-sm">
                       <Star size={13} /> Verify
                     </button>
+
                     <button onClick={() => deleteResource(r._id)}
                       className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-500 text-sm">
                       <Trash2 size={13} />
                     </button>
                   </div>
+
                 </div>
                 <div className="text-xs text-green-500">
                   {r.type?.replace('_',' ')} · {r.isPremium ? `Premium LKR ${r.price}` : 'Free'} · {r.reports?.length||0} reports
                 </div>
-              </div>
-            ))}
-        </div>
-      )}
 
       {/* Reported Questions */}
       {tab==='questions' && (
@@ -198,7 +203,8 @@ export default function AdminPage() {
                   </button>
                 </div>
               </div>
-            ))}
+            );
+          })}
         </div>
       )}
 
