@@ -28,10 +28,37 @@ const findSimilarQuestions = async (title = '') => {
 };
 
 // =========================
+// Helper: award best answer points safely
+// =========================
+const rewardBestAnswerIfChanged = async (question, previousBestAnswerId, newBestAnswer) => {
+  if (!newBestAnswer) return;
+
+  const newBestId = newBestAnswer._id.toString();
+  const oldBestId = previousBestAnswerId ? previousBestAnswerId.toString() : null;
+
+  // reward only if best answer changed
+  if (oldBestId === newBestId) return;
+
+  await User.findByIdAndUpdate(newBestAnswer.author, {
+    $inc: { points: 25 },
+    $push: {
+      badges: {
+        name: 'Best Answer',
+        icon: '🎖️',
+        earnedAt: new Date(),
+      },
+    },
+  });
+};
+
+// =========================
 // Helper: Recalculate best answer automatically
 // =========================
 const recalculateBestAnswer = async (question) => {
   if (!question || !question.answers) return;
+
+  const previousBest = question.answers.find((a) => a.isBestAnswer);
+  const previousBestAnswerId = previousBest ? previousBest._id : null;
 
   question.answers.forEach((answer) => {
     answer.isBestAnswer = false;
@@ -59,6 +86,7 @@ const recalculateBestAnswer = async (question) => {
 
   if (bestAnswer) {
     bestAnswer.isBestAnswer = true;
+    await rewardBestAnswerIfChanged(question, previousBestAnswerId, bestAnswer);
   }
 };
 

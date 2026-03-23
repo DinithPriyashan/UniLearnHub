@@ -8,6 +8,7 @@ const {
   createQuestion,
   forceCreateQuestion,
   addAnswer,
+  deleteAnswer,
   markBestAnswer,
   upvoteQuestion,
   upvoteAnswer,
@@ -22,6 +23,7 @@ router.get('/:id', getQuestion);
 router.post('/', protect, createQuestion);
 
 router.post('/:id/answers', protect, addAnswer);
+router.delete('/:id/answers/:answerId', protect, deleteAnswer);
 router.put('/:id/answers/:answerId/best', protect, markBestAnswer);
 router.post('/:id/answers/:answerId/upvote', protect, upvoteAnswer);
 
