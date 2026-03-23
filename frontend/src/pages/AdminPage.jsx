@@ -15,16 +15,23 @@ export default function AdminPage() {
   const [users, setUsers]                     = useState([]);
   const [loading, setLoading]                 = useState(false);
 
+  const timeAgo = (date) => {
+    const now = new Date();
+    const past = new Date(date);
+    const diff = Math.floor((now - past) / 1000);
+
+    if (diff < 60) return `${diff}s ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)} mins ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} hours ago`;
+    return `${Math.floor(diff / 86400)} days ago`;
+  };
+
   useEffect(() => {
     if (tab==='dashboard') {
       axios.get('/api/analytics/admin').then(res => setAnalytics(res.data)).catch(()=>{});
     } else if (tab==='resources') {
       setLoading(true);
-      axios.get('/api/admin/resources/pending').then(res=>{setPendingResources(res.data.resources);setLoading(false);}).catch(()=>setLoading(false));
-    } else if (tab==='questions') {
-      axios.get('/api/admin/questions/reported').then(res=>setReportedQuestions(res.data.questions)).catch(()=>{});
-    } else if (tab==='users') {
-      axios.get('/api/admin/users').then(res=>setUsers(res.data.users)).catch(()=>{});
+
     }
   }, [tab]);
 
@@ -81,10 +88,7 @@ export default function AdminPage() {
       <div className="flex gap-2 overflow-x-auto pb-1">
         {tabs.map(({ id, label, icon:Icon }) => (
           <button key={id} onClick={() => setTab(id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all border
-              ${tab===id
-                ? 'bg-teal-600 text-white border-teal-600'
-                : 'bg-white border-green-200 text-green-700 hover:bg-green-50 hover:border-green-300'}`}>
+ sub-main
             <Icon size={15} /> {label}
           </button>
         ))}

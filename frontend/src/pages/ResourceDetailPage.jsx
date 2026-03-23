@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -22,8 +22,8 @@ export default function ResourceDetailPage() {
   const [loading, setLoading]   = useState(true);
   const [userRating, setUserRating]     = useState(0);
   const [ratingComment, setRatingComment] = useState('');
-  const [analysis, setAnalysis] = useState(null);
-  const [showVersions, setShowVersions] = useState(false);
+  const [analysis, setAnalysis]           = useState(null);
+  const [showVersions, setShowVersions]   = useState(false);
 
   useEffect(() => {
     axios.get(`/api/resources/${id}`)
@@ -33,6 +33,7 @@ export default function ResourceDetailPage() {
 
   const handleDownload = async () => {
     if (!user) { toast.error('Please login to download'); return; }
+    setDownloading(true);
     try {
       const res = await axios.post(`/api/resources/${id}/download`);
       toast.success('Download started');
@@ -77,7 +78,7 @@ export default function ResourceDetailPage() {
 
       {/* Header card */}
       <div className="card p-6 space-y-4">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-4">
           <div className="space-y-2 flex-1">
             <div className="flex gap-2 flex-wrap">
               <span className="badge bg-teal-50 text-teal-700">{resource.type?.replace('_',' ')}</span>
@@ -123,18 +124,22 @@ export default function ResourceDetailPage() {
           <span>v{resource.currentVersion}</span>
         </div>
 
-        {/* Tags */}
         {resource.moduleTags?.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {resource.moduleTags.map(t => <span key={t} className="badge bg-green-50 text-green-700 border border-green-200">{t}</span>)}
           </div>
         )}
 
-        {/* Actions */}
+        {/* Action buttons */}
         <div className="flex flex-wrap gap-3">
           {canDownload ? (
-            <button onClick={handleDownload} className="btn-primary flex items-center gap-2">
-              <Download size={15} /> Download
+            <button
+              onClick={handleDownload}
+              disabled={downloading}
+              className="btn-primary flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <Download size={15} />
+              {downloading ? 'Downloading...' : 'Download'}
             </button>
           ) : (
             <button onClick={() => { addToCart(resource); toast.success('Added to cart!'); }}
@@ -144,11 +149,13 @@ export default function ResourceDetailPage() {
               {cart.some(c => c._id === resource._id) ? 'In Cart' : `Add to Cart · LKR ${resource.price}`}
             </button>
           )}
+
           {resource.type === 'past_paper' && (
             <button onClick={loadAnalysis} className="btn-secondary flex items-center gap-2">
               <TrendingUp size={15} /> Exam Pattern Analysis
             </button>
           )}
+
           <button onClick={() => setShowVersions(!showVersions)} className="btn-secondary flex items-center gap-2">
             <History size={15} /> Version History ({resource.versions?.length||1})
           </button>
@@ -171,8 +178,9 @@ export default function ResourceDetailPage() {
                 </div>
                 <span className="text-green-500">{new Date(v.uploadedAt).toLocaleDateString()}</span>
               </div>
-            ))}
-          </div>
+              <span className="text-green-500">{new Date(v.uploadedAt).toLocaleDateString()}</span>
+            </div>
+          ))}
         </div>
       )}
 
@@ -224,7 +232,7 @@ export default function ResourceDetailPage() {
         </div>
       )}
 
-      {/* Existing ratings */}
+      {/* Reviews */}
       {resource.ratings?.length > 0 && (
         <div className="card p-5 space-y-3">
           <h3 className="font-display font-semibold text-green-900">Reviews ({resource.ratings.length})</h3>
