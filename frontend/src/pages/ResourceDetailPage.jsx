@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { Download, Shield, ShoppingCart, AlertTriangle, History, TrendingUp, BarChart2 } from 'lucide-react';
+import { Download, Shield, ShoppingCart, AlertTriangle, History, TrendingUp, BarChart2, CheckCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const COLORS = ['#0d9488','#10b981','#f59e0b','#ef4444','#8b5cf6'];
@@ -15,38 +15,12 @@ const TrustBar = ({ score }) => (
   </div>
 );
 
-// Fetch the file as a blob and trigger a real browser Save-As dialog
-const triggerDownload = async (resourceId, fileName) => {
-  const token = localStorage.getItem('unilearn_token');
-
-  const res = await fetch(`/api/resources/${resourceId}/download`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    throw new Error(json.message || 'Download failed');
-  }
-
-  const blob = await res.blob();
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href     = url;
-  a.download = fileName || 'resource';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-};
-
 export default function ResourceDetailPage() {
   const { id } = useParams();
   const { user, cart, addToCart } = useAuth();
-  const [resource, setResource]           = useState(null);
-  const [loading, setLoading]             = useState(true);
-  const [downloading, setDownloading]     = useState(false);
-  const [userRating, setUserRating]       = useState(0);
+  const [resource, setResource] = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [userRating, setUserRating]     = useState(0);
   const [ratingComment, setRatingComment] = useState('');
   const [analysis, setAnalysis]           = useState(null);
   const [showVersions, setShowVersions]   = useState(false);
@@ -61,14 +35,10 @@ export default function ResourceDetailPage() {
     if (!user) { toast.error('Please login to download'); return; }
     setDownloading(true);
     try {
-      await triggerDownload(id, resource.fileName);
-      toast.success('Download started!');
-      setResource(r => ({ ...r, downloads: (r.downloads || 0) + 1 }));
-    } catch (err) {
-      toast.error(err.message || 'Download failed');
-    } finally {
-      setDownloading(false);
-    }
+      const res = await axios.post(`/api/resources/${id}/download`);
+      toast.success('Download started');
+      window.open(res.data.fileUrl, '_blank');
+    } catch (err) { toast.error(err.response?.data?.message || 'Purchase required'); }
   };
 
   const handleRate = async () => {
@@ -106,16 +76,14 @@ export default function ResourceDetailPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 
-      {/* Header */}
+      {/* Header card */}
       <div className="card p-6 space-y-4">
         <div className="flex items-start gap-4">
           <div className="space-y-2 flex-1">
             <div className="flex gap-2 flex-wrap">
               <span className="badge bg-teal-50 text-teal-700">{resource.type?.replace('_',' ')}</span>
               {resource.isVerified && (
-                <span className="badge bg-emerald-50 text-emerald-700 flex items-center gap-1">
-                  <Shield size={10} /> Verified
-                </span>
+                <span className="badge bg-emerald-50 text-emerald-700 flex items-center gap-1"><Shield size={10} /> Verified</span>
               )}
               {resource.isPremium && (
                 <span className="badge bg-amber-50 text-amber-700">Premium · LKR {resource.price}</span>
@@ -140,6 +108,7 @@ export default function ResourceDetailPage() {
           ))}
         </div>
 
+        {/* Trust bar */}
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
             <span className="text-green-600">Trust Score</span>
@@ -148,6 +117,7 @@ export default function ResourceDetailPage() {
           <TrustBar score={resource.trustScore} />
         </div>
 
+        {/* Stats */}
         <div className="flex gap-6 text-sm text-green-600">
           <span className="flex items-center gap-1"><Download size={13} /> {resource.downloads} downloads</span>
           <span>{'★'.repeat(Math.round(resource.avgRating||0))} {resource.avgRating?.toFixed(1)||0} ({resource.ratings?.length||0})</span>
@@ -156,9 +126,7 @@ export default function ResourceDetailPage() {
 
         {resource.moduleTags?.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {resource.moduleTags.map(t => (
-              <span key={t} className="badge bg-green-50 text-green-700 border border-green-200">{t}</span>
-            ))}
+            {resource.moduleTags.map(t => <span key={t} className="badge bg-green-50 text-green-700 border border-green-200">{t}</span>)}
           </div>
         )}
 
@@ -174,11 +142,9 @@ export default function ResourceDetailPage() {
               {downloading ? 'Downloading...' : 'Download'}
             </button>
           ) : (
-            <button
-              onClick={() => { addToCart(resource); toast.success('Added to cart!'); }}
-              disabled={cart.some(c => c._id === resource._id)}
+            <button onClick={() => { addToCart(resource); toast.success('Added to cart!'); }}
               className="btn-primary flex items-center gap-2"
-            >
+              disabled={cart.some(c => c._id === resource._id)}>
               <ShoppingCart size={15} />
               {cart.some(c => c._id === resource._id) ? 'In Cart' : `Add to Cart · LKR ${resource.price}`}
             </button>
@@ -193,9 +159,7 @@ export default function ResourceDetailPage() {
           <button onClick={() => setShowVersions(!showVersions)} className="btn-secondary flex items-center gap-2">
             <History size={15} /> Version History ({resource.versions?.length||1})
           </button>
-
-          <button onClick={handleReport}
-            className="text-rose-500 hover:text-rose-600 text-sm flex items-center gap-1 px-3 py-2 rounded-lg hover:bg-rose-50 transition-all">
+          <button onClick={handleReport} className="text-rose-500 hover:text-rose-600 text-sm flex items-center gap-1 px-3 py-2 rounded-lg hover:bg-rose-50 transition-all">
             <AlertTriangle size={13} /> Report
           </button>
         </div>
@@ -205,11 +169,14 @@ export default function ResourceDetailPage() {
       {showVersions && resource.versions?.length > 0 && (
         <div className="card p-5 space-y-3">
           <h3 className="font-display font-semibold text-green-900">Version History</h3>
-          {resource.versions.map(v => (
-            <div key={v.version} className="flex items-center justify-between p-3 bg-green-50 rounded-xl text-sm">
-              <div>
-                <span className="font-medium text-green-800">v{v.version}</span>
-                {v.note && <span className="text-green-600 ml-2">{v.note}</span>}
+          <div className="space-y-2">
+            {resource.versions.map(v => (
+              <div key={v.version} className="flex items-center justify-between p-3 bg-green-50 rounded-xl text-sm">
+                <div>
+                  <span className="font-medium text-green-800">v{v.version}</span>
+                  {v.note && <span className="text-green-600 ml-2">{v.note}</span>}
+                </div>
+                <span className="text-green-500">{new Date(v.uploadedAt).toLocaleDateString()}</span>
               </div>
               <span className="text-green-500">{new Date(v.uploadedAt).toLocaleDateString()}</span>
             </div>
@@ -220,9 +187,7 @@ export default function ResourceDetailPage() {
       {/* Exam Pattern Analysis */}
       {analysis && (
         <div className="card p-5 space-y-4">
-          <h3 className="font-display font-semibold text-green-900 flex items-center gap-2">
-            <BarChart2 size={18} /> Exam Pattern Analysis
-          </h3>
+          <h3 className="font-display font-semibold text-green-900 flex items-center gap-2"><BarChart2 size={18} /> Exam Pattern Analysis</h3>
           <div className="grid md:grid-cols-2 gap-6">
             <div>
               <h4 className="text-green-600 text-sm mb-3">Frequent Topics</h4>
@@ -239,10 +204,8 @@ export default function ResourceDetailPage() {
               <h4 className="text-green-600 text-sm mb-3">Question Formats</h4>
               <ResponsiveContainer width="100%" height={180}>
                 <PieChart>
-                  <Pie data={analysis.questionFormats} dataKey="count" nameKey="format"
-                    cx="50%" cy="50%" outerRadius={65}
-                    label={({ format, percent }) => `${format} ${(percent*100).toFixed(0)}%`}
-                    labelLine={false}>
+                  <Pie data={analysis.questionFormats} dataKey="count" nameKey="format" cx="50%" cy="50%" outerRadius={65}
+                    label={({ format, percent }) => `${format} ${(percent*100).toFixed(0)}%`} labelLine={false}>
                     {analysis.questionFormats.map((_,i) => <Cell key={i} fill={COLORS[i%COLORS.length]} />)}
                   </Pie>
                   <Tooltip contentStyle={ttStyle} />
