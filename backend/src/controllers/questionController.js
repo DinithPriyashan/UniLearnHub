@@ -3,6 +3,68 @@ const Question = require('../models/Question');
 const User = require('../models/User');
 
 // =========================
+// Helpers
+// =========================
+const MODULE_REGEX = /^[A-Z][A-Za-z0-9]{5}$/;
+
+const isValidModuleCode = (module = '') => MODULE_REGEX.test(module.trim());
+
+const normalizeMcqOptions = (options = []) => {
+  if (!Array.isArray(options)) return [];
+  return options.map((opt) => ({ text: String(opt || '').trim() })).filter((opt) => opt.text);
+};
+
+const validateQuestionPayload = ({
+  title,
+  content,
+  module,
+  questionType,
+  mcqOptions = [],
+  minTitle = 10,
+  minContent = 20,
+}) => {
+  if (!title || !content || !module || !questionType) {
+    return 'Title, content, module, and question type are required';
+  }
+
+  if (title.trim().length < minTitle) {
+    return `Title must be at least ${minTitle} characters`;
+  }
+
+  if (content.trim().length < minContent) {
+    return `Question content must be at least ${minContent} characters`;
+  }
+
+  if (!isValidModuleCode(module)) {
+    return 'Module must be exactly 6 characters and start with a capital letter (example: IT3030)';
+  }
+
+  if (!['essay', 'mcq'].includes(questionType)) {
+    return 'Question type must be either essay or mcq';
+  }
+
+  if (questionType === 'mcq') {
+    const cleanOptions = normalizeMcqOptions(mcqOptions);
+
+    if (cleanOptions.length !== 4) {
+      return 'MCQ questions must have exactly 4 answer options';
+    }
+
+    const hasShortOption = cleanOptions.some((opt) => opt.text.length < 1);
+    if (hasShortOption) {
+      return 'All MCQ options are required';
+    }
+
+    const uniqueTexts = new Set(cleanOptions.map((opt) => opt.text.toLowerCase()));
+    if (uniqueTexts.size !== 4) {
+      return 'MCQ options must be different from each other';
+    }
+  }
+
+  return null;
+};
+
+// =========================
 // Helper: Find similar questions
 // =========================
 const findSimilarQuestions = async (title = '') => {
@@ -23,7 +85,7 @@ const findSimilarQuestions = async (title = '') => {
     status: 'active',
     $or: regexConditions,
   })
-    .select('title module faculty year createdAt')
+    .select('title module faculty year createdAt questionType')
     .limit(3);
 };
 
@@ -36,7 +98,6 @@ const rewardBestAnswerIfChanged = async (question, previousBestAnswerId, newBest
   const newBestId = newBestAnswer._id.toString();
   const oldBestId = previousBestAnswerId ? previousBestAnswerId.toString() : null;
 
-  // reward only if best answer changed
   if (oldBestId === newBestId) return;
 
   await User.findByIdAndUpdate(newBestAnswer.author, {
@@ -64,9 +125,7 @@ const recalculateBestAnswer = async (question) => {
     answer.isBestAnswer = false;
   });
 
-  if (question.answers.length < 3) {
-    return;
-  }
+  if (question.answers.length < 3) return;
 
   let bestAnswer = null;
   let maxLikes = -1;
@@ -95,16 +154,36 @@ const recalculateBestAnswer = async (question) => {
 // =========================
 exports.getQuestions = async (req, res) => {
   try {
-    const { module, faculty, year, page = 1, limit = 10, search = '' } = req.query;
+    const {
+      module,
+      faculty,
+      year,
+      page = 1,
+      limit = 10,
+      search = '',
+      questionType,
+    } = req.query;
 
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
     const limitNum = Math.max(parseInt(limit, 10) || 10, 1);
 
     const filter = { status: 'active' };
 
-    if (module) filter.module = new RegExp(module, 'i');
-    if (faculty) filter.faculty = new RegExp(faculty, 'i');
-    if (year) filter.year = Number(year);
+    if (module && module.trim()) {
+      filter.module = { $regex: module.trim(), $options: 'i' };
+    }
+
+    if (faculty && faculty.trim()) {
+      filter.faculty = faculty.trim();
+    }
+
+    if (year) {
+      filter.year = Number(year);
+    }
+
+    if (questionType && ['essay', 'mcq'].includes(questionType)) {
+      filter.questionType = questionType;
+    }
 
     if (search && search.trim()) {
       filter.$or = [
@@ -136,7 +215,6 @@ exports.getQuestions = async (req, res) => {
     });
   }
 };
-
 // =========================
 // Get single question
 // =========================
@@ -156,7 +234,8 @@ exports.getQuestion = async (req, res) => {
     )
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
-      .populate('answers.comments.author', 'name points badges faculty year role');
+      .populate('answers.comments.author', 'name points badges faculty year role')
+      .populate('mcqResponses.user', 'name');
 
     if (!question) {
       return res.status(404).json({
@@ -182,26 +261,31 @@ exports.getQuestion = async (req, res) => {
 // =========================
 exports.createQuestion = async (req, res) => {
   try {
-    const { title, content, module, faculty, year, moduleTags } = req.body;
+    const {
+      title,
+      content,
+      module,
+      faculty,
+      year,
+      moduleTags,
+      questionType,
+      mcqOptions,
+    } = req.body;
 
-    if (!title || !content || !module) {
+    const validationError = validateQuestionPayload({
+      title,
+      content,
+      module,
+      questionType,
+      mcqOptions,
+      minTitle: 10,
+      minContent: 20,
+    });
+
+    if (validationError) {
       return res.status(400).json({
         success: false,
-        message: 'Title, content, and module are required',
-      });
-    }
-
-    if (title.trim().length < 10) {
-      return res.status(400).json({
-        success: false,
-        message: 'Title must be at least 10 characters',
-      });
-    }
-
-    if (content.trim().length < 20) {
-      return res.status(400).json({
-        success: false,
-        message: 'Question content must be at least 20 characters',
+        message: validationError,
       });
     }
 
@@ -216,13 +300,17 @@ exports.createQuestion = async (req, res) => {
       });
     }
 
+    const cleanOptions = questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
+
     const question = await Question.create({
       title: title.trim(),
       content: content.trim(),
-      module: module.trim(),
+      module: module.trim().toUpperCase(),
       faculty: faculty ? faculty.trim() : '',
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
+      questionType,
+      mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
     });
@@ -254,38 +342,46 @@ exports.createQuestion = async (req, res) => {
 // =========================
 exports.forceCreateQuestion = async (req, res) => {
   try {
-    const { title, content, module, faculty, year, moduleTags } = req.body;
+    const {
+      title,
+      content,
+      module,
+      faculty,
+      year,
+      moduleTags,
+      questionType,
+      mcqOptions,
+    } = req.body;
 
-    if (!title || !content || !module) {
+    const validationError = validateQuestionPayload({
+      title,
+      content,
+      module,
+      questionType,
+      mcqOptions,
+      minTitle: 20,
+      minContent: 40,
+    });
+
+    if (validationError) {
       return res.status(400).json({
         success: false,
-        message: 'Title, content, and module are required',
-      });
-    }
-
-    if (title.trim().length < 10) {
-      return res.status(400).json({
-        success: false,
-        message: 'Title must be at least 10 characters',
-      });
-    }
-
-    if (content.trim().length < 20) {
-      return res.status(400).json({
-        success: false,
-        message: 'Question content must be at least 20 characters',
+        message: validationError,
       });
     }
 
     const similar = await findSimilarQuestions(title);
+    const cleanOptions = questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
 
     const question = await Question.create({
       title: title.trim(),
       content: content.trim(),
-      module: module.trim(),
+      module: module.trim().toUpperCase(),
       faculty: faculty ? faculty.trim() : '',
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
+      questionType,
+      mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
     });
@@ -313,7 +409,51 @@ exports.forceCreateQuestion = async (req, res) => {
 };
 
 // =========================
-// Add answer
+// Delete question (only owner)
+// =========================
+exports.deleteQuestion = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid question ID',
+      });
+    }
+
+    const question = await Question.findById(id);
+
+    if (!question) {
+      return res.status(404).json({
+        success: false,
+        message: 'Question not found',
+      });
+    }
+
+    if (question.author.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can delete only your own question',
+      });
+    }
+
+    await Question.findByIdAndDelete(id);
+
+    res.json({
+      success: true,
+      message: 'Question deleted successfully',
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: err.message || 'Failed to delete question',
+    });
+  }
+};
+
+// =========================
+// Add answer (essay only)
 // =========================
 exports.addAnswer = async (req, res) => {
   try {
@@ -326,19 +466,26 @@ exports.addAnswer = async (req, res) => {
       });
     }
 
-    if (!content || content.trim().length < 10) {
-      return res.status(400).json({
-        success: false,
-        message: 'Answer must be at least 10 characters',
-      });
-    }
-
     const question = await Question.findById(req.params.id);
 
     if (!question) {
       return res.status(404).json({
         success: false,
         message: 'Question not found',
+      });
+    }
+
+    if (question.questionType === 'mcq') {
+      return res.status(400).json({
+        success: false,
+        message: 'MCQ questions do not accept long text answers. Please select one option.',
+      });
+    }
+
+    if (!content || content.trim().length < 50) {
+      return res.status(400).json({
+        success: false,
+        message: 'Answer must be at least 50 characters',
       });
     }
 
@@ -356,10 +503,10 @@ exports.addAnswer = async (req, res) => {
       });
     }
 
-    if (question.answers.length >= 10) {
+    if (question.answers.length >= 5) {
       return res.status(400).json({
         success: false,
-        message: 'This question already has the maximum of 10 answers',
+        message: 'This question already has the maximum of 5 answers',
       });
     }
 
@@ -378,7 +525,8 @@ exports.addAnswer = async (req, res) => {
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
-      .populate('answers.comments.author', 'name points badges faculty year role');
+      .populate('answers.comments.author', 'name points badges faculty year role')
+      .populate('mcqResponses.user', 'name');
 
     res.json({
       success: true,
@@ -389,6 +537,77 @@ exports.addAnswer = async (req, res) => {
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to add answer',
+    });
+  }
+};
+
+// =========================
+// Submit MCQ answer
+// =========================
+exports.submitMcqAnswer = async (req, res) => {
+  try {
+    const { selectedOption } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid question ID',
+      });
+    }
+
+    const question = await Question.findById(req.params.id);
+
+    if (!question) {
+      return res.status(404).json({
+        success: false,
+        message: 'Question not found',
+      });
+    }
+
+    if (question.questionType !== 'mcq') {
+      return res.status(400).json({
+        success: false,
+        message: 'This is not an MCQ question',
+      });
+    }
+
+    if (![0, 1, 2, 3].includes(Number(selectedOption))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select one valid option',
+      });
+    }
+
+    const existingResponse = question.mcqResponses.find(
+      (r) => r.user.toString() === req.user._id.toString()
+    );
+
+    if (existingResponse) {
+      existingResponse.selectedOption = Number(selectedOption);
+    } else {
+      question.mcqResponses.push({
+        user: req.user._id,
+        selectedOption: Number(selectedOption),
+      });
+    }
+
+    await question.save();
+
+    const updatedQuestion = await Question.findById(req.params.id)
+      .populate('author', 'name points badges faculty year role')
+      .populate('answers.author', 'name points badges faculty year role')
+      .populate('answers.comments.author', 'name points badges faculty year role')
+      .populate('mcqResponses.user', 'name');
+
+    res.json({
+      success: true,
+      message: 'MCQ answer submitted successfully',
+      question: updatedQuestion,
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: err.message || 'Failed to submit MCQ answer',
     });
   }
 };
@@ -443,7 +662,8 @@ exports.deleteAnswer = async (req, res) => {
     const updatedQuestion = await Question.findById(id)
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
-      .populate('answers.comments.author', 'name points badges faculty year role');
+      .populate('answers.comments.author', 'name points badges faculty year role')
+      .populate('mcqResponses.user', 'name');
 
     res.json({
       success: true,
@@ -515,13 +735,12 @@ exports.upvoteQuestion = async (req, res) => {
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
-      .populate('answers.comments.author', 'name points badges faculty year role');
+      .populate('answers.comments.author', 'name points badges faculty year role')
+      .populate('mcqResponses.user', 'name');
 
     res.json({
       success: true,
       message,
-      likes: question.upvotes.length,
-      upvotes: question.upvotes.length,
       question: updatedQuestion,
     });
   } catch (err) {
@@ -594,13 +813,12 @@ exports.upvoteAnswer = async (req, res) => {
     const updatedQuestion = await Question.findById(id)
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
-      .populate('answers.comments.author', 'name points badges faculty year role');
+      .populate('answers.comments.author', 'name points badges faculty year role')
+      .populate('mcqResponses.user', 'name');
 
     res.json({
       success: true,
       message,
-      likes: answer.upvotes.length,
-      upvotes: answer.upvotes.length,
       question: updatedQuestion,
     });
   } catch (err) {
@@ -641,27 +859,12 @@ exports.reportQuestion = async (req, res) => {
       });
     }
 
-    const alreadyReported = question.reports.some(
-      (report) => report.user.toString() === req.user._id.toString()
-    );
-
-    if (alreadyReported) {
-      return res.status(400).json({
-        success: false,
-        message: 'You have already reported this question',
-      });
-    }
-
-    question.reports.push({
-      user: req.user._id,
-      reason: reason.trim(),
-    });
-
+    question.status = 'reported';
     await question.save();
 
     res.json({
       success: true,
-      message: 'Report submitted successfully',
+      message: 'Question reported successfully',
     });
   } catch (err) {
     res.status(500).json({

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -14,15 +14,18 @@ import {
 
 export default function QuestionDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
 
   const [question, setQuestion] = useState(null);
   const [loading, setLoading] = useState(true);
   const [answerContent, setAnswerContent] = useState('');
+  const [selectedMcqOption, setSelectedMcqOption] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [likingQuestion, setLikingQuestion] = useState(false);
   const [likingAnswerId, setLikingAnswerId] = useState(null);
   const [deletingAnswerId, setDeletingAnswerId] = useState(null);
+  const [deletingQuestion, setDeletingQuestion] = useState(false);
   const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
@@ -34,6 +37,15 @@ export default function QuestionDetailPage() {
       setLoading(true);
       const res = await axios.get(`/api/questions/${id}`);
       setQuestion(res.data.question);
+
+      if (res.data.question?.questionType === 'mcq' && user) {
+        const existingResponse = res.data.question.mcqResponses?.find(
+          (r) => r.user?._id === user._id || r.user === user._id
+        );
+        if (existingResponse) {
+          setSelectedMcqOption(existingResponse.selectedOption);
+        }
+      }
     } catch (error) {
       console.error(error);
       toast.error('Failed to load question');
@@ -54,6 +66,13 @@ export default function QuestionDetailPage() {
       return;
     }
 
+    if (answerContent.trim().length < 50) {
+      toast.error(
+        `Answer must be at least 50 characters. Current length: ${answerContent.trim().length}`
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -67,6 +86,34 @@ export default function QuestionDetailPage() {
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || 'Failed to submit answer');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitMcq = async () => {
+    if (!user) {
+      toast.error('Please login first');
+      return;
+    }
+
+    if (selectedMcqOption === null) {
+      toast.error('Please select one option');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const res = await axios.post(`/api/questions/${id}/mcq-answer`, {
+        selectedOption: selectedMcqOption,
+      });
+
+      setQuestion(res.data.question);
+      toast.success(res.data.message || 'MCQ answer submitted successfully');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to submit MCQ answer');
     } finally {
       setSubmitting(false);
     }
@@ -149,6 +196,38 @@ export default function QuestionDetailPage() {
     }
   };
 
+  const handleDeleteQuestion = async () => {
+    if (!user) {
+      toast.error('Please login');
+      return;
+    }
+
+    if (!question) return;
+
+    if (question.author?._id !== user._id) {
+      toast.error('You can delete only your own question');
+      return;
+    }
+
+    const confirmDelete = window.confirm(
+      'Are you sure you want to delete this question?'
+    );
+    if (!confirmDelete) return;
+
+    setDeletingQuestion(true);
+
+    try {
+      const res = await axios.delete(`/api/questions/${id}`);
+      toast.success(res.data.message || 'Question deleted successfully');
+      navigate('/questions');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to delete question');
+    } finally {
+      setDeletingQuestion(false);
+    }
+  };
+
   const handleReport = async () => {
     if (!user) {
       toast.error('Please login');
@@ -183,22 +262,20 @@ export default function QuestionDetailPage() {
   }
 
   if (!question) {
-    return (
-      <div className="text-center py-20 text-green-600">
-        Question not found
-      </div>
-    );
+    return <div className="text-center py-20 text-green-600">Question not found</div>;
   }
 
   const bestAnswer = question.answers?.find((a) => a.isBestAnswer);
   const otherAnswers = question.answers?.filter((a) => !a.isBestAnswer) || [];
+  const isEssay = question.questionType === 'essay';
+  const isQuestionOwner = user?._id === question.author?._id;
+
   const canAnswer =
+    isEssay &&
     user &&
     !question.isClosed &&
     question.status === 'active' &&
     (question.answers?.length || 0) < 10;
-
-  const isQuestionOwner = user?._id === question.author?._id;
 
   const questionLikedByUser =
     user &&
@@ -206,25 +283,29 @@ export default function QuestionDetailPage() {
       typeof u === 'string' ? u === user._id : u?._id === user._id
     );
 
+  const mcqCounts = [0, 1, 2, 3].map(
+    (index) => question.mcqResponses?.filter((r) => r.selectedOption === index).length || 0
+  );
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="card p-6 space-y-4">
         <div className="flex gap-2 flex-wrap">
           <span className="badge bg-teal-50 text-teal-700">{question.module}</span>
 
+          <span className="badge bg-indigo-50 text-indigo-700 border border-indigo-200 capitalize">
+            {question.questionType}
+          </span>
+
           {question.faculty && (
-            <span className="badge bg-green-50 text-green-600">
-              {question.faculty}
-            </span>
+            <span className="badge bg-green-50 text-green-600">{question.faculty}</span>
           )}
 
           {question.year && (
-            <span className="badge bg-lime-50 text-lime-700">
-              Year {question.year}
-            </span>
+            <span className="badge bg-lime-50 text-lime-700">Year {question.year}</span>
           )}
 
-          {bestAnswer && (
+          {bestAnswer && isEssay && (
             <span className="badge bg-emerald-50 text-emerald-700 flex items-center gap-1 border border-emerald-200">
               <CheckCircle size={10} /> Best Answer Selected
             </span>
@@ -235,30 +316,16 @@ export default function QuestionDetailPage() {
               Closed
             </span>
           )}
-
-          {question.status !== 'active' && (
-            <span className="badge bg-amber-50 text-amber-700 border border-amber-200 capitalize">
-              {question.status}
-            </span>
-          )}
-
-          <span className="badge bg-sky-50 text-sky-700 border border-sky-200">
-            {question.answers?.length || 0}/10 Answers
-          </span>
         </div>
 
-        <h1 className="text-xl font-display font-bold text-green-900">
-          {question.title}
-        </h1>
+        <h1 className="text-xl font-display font-bold text-green-900">{question.title}</h1>
 
         <p className="text-green-700 leading-relaxed whitespace-pre-wrap">
           {question.content}
         </p>
 
         <div className="flex items-center gap-4 text-sm text-green-500 flex-wrap">
-          <span className="font-medium text-green-700">
-            {question.author?.name}
-          </span>
+          <span className="font-medium text-green-700">{question.author?.name}</span>
           <span>{new Date(question.createdAt).toLocaleDateString()}</span>
           <span>{question.views || 0} views</span>
         </div>
@@ -277,18 +344,71 @@ export default function QuestionDetailPage() {
             {question.upvotes?.length || 0}
           </button>
 
-          <button
-            onClick={handleReport}
-            disabled={reporting}
-            className="btn-ghost text-xs text-rose-500 flex items-center gap-1"
-          >
-            <AlertTriangle size={12} />
-            {reporting ? 'Reporting...' : 'Report'}
-          </button>
+          {!isQuestionOwner && (
+            <button
+              onClick={handleReport}
+              disabled={reporting}
+              className="btn-ghost text-xs text-rose-500 flex items-center gap-1"
+            >
+              <AlertTriangle size={12} />
+              {reporting ? 'Reporting...' : 'Report'}
+            </button>
+          )}
+
+          {isQuestionOwner && (
+            <button
+              onClick={handleDeleteQuestion}
+              disabled={deletingQuestion}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-sm hover:bg-rose-100"
+            >
+              <Trash2 size={13} />
+              {deletingQuestion ? 'Deleting...' : 'Delete Question'}
+            </button>
+          )}
         </div>
       </div>
 
-      {bestAnswer && (
+      {question.questionType === 'mcq' && (
+        <div className="card p-5 space-y-4">
+          <h3 className="font-display font-semibold text-green-900">MCQ Options</h3>
+
+          <div className="space-y-3">
+            {question.mcqOptions?.map((option, index) => (
+              <label
+                key={index}
+                className="flex items-center justify-between gap-3 border rounded-xl px-4 py-3 cursor-pointer hover:bg-green-50"
+              >
+                <div className="flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="mcqOption"
+                    checked={selectedMcqOption === index}
+                    onChange={() => setSelectedMcqOption(index)}
+                  />
+                  <span className="text-green-800">{option.text}</span>
+                </div>
+                <span className="text-sm text-green-600">{mcqCounts[index]} votes</span>
+              </label>
+            ))}
+          </div>
+
+          {user ? (
+            <button
+              onClick={handleSubmitMcq}
+              disabled={submitting}
+              className="btn-primary"
+            >
+              {submitting ? 'Submitting...' : 'Submit MCQ Answer'}
+            </button>
+          ) : (
+            <Link to="/login" className="text-teal-600 hover:text-teal-700 font-medium">
+              Login to answer this MCQ
+            </Link>
+          )}
+        </div>
+      )}
+
+      {isEssay && bestAnswer && (
         <div className="card border-emerald-300 bg-emerald-50 p-5 space-y-3">
           <div className="flex items-center gap-2 text-emerald-700 font-medium text-sm">
             <Award size={15} /> Best Answer
@@ -337,76 +457,74 @@ export default function QuestionDetailPage() {
         </div>
       )}
 
-      <div className="space-y-4">
-        <h2 className="font-display font-semibold text-green-900 text-lg flex items-center gap-2">
-          <MessageSquare size={18} /> {question.answers?.length || 0} Answers
-        </h2>
+      {isEssay && (
+        <div className="space-y-4">
+          <h2 className="font-display font-semibold text-green-900 text-lg flex items-center gap-2">
+            <MessageSquare size={18} /> {question.answers?.length || 0} Answers
+          </h2>
 
-        {otherAnswers.length === 0 ? (
-          <div className="card p-5 text-green-600">
-            {bestAnswer ? 'No other answers yet.' : 'No answers yet.'}
-          </div>
-        ) : (
-          otherAnswers.map((a) => {
-            const isOwnAnswer = a.author?._id === user?._id;
-            const likedByUser =
-              user &&
-              a.upvotes?.some((u) =>
-                typeof u === 'string' ? u === user._id : u?._id === user._id
-              );
+          {otherAnswers.length === 0 ? (
+            <div className="card p-5 text-green-600">
+              {bestAnswer ? 'No other answers yet.' : 'No answers yet.'}
+            </div>
+          ) : (
+            otherAnswers.map((a) => {
+              const isOwnAnswer = a.author?._id === user?._id;
+              const likedByUser =
+                user &&
+                a.upvotes?.some((u) =>
+                  typeof u === 'string' ? u === user._id : u?._id === user._id
+                );
 
-            return (
-              <div key={a._id} className="card p-5 space-y-3">
-                <p className="text-green-800 leading-relaxed whitespace-pre-wrap">
-                  {a.content}
-                </p>
+              return (
+                <div key={a._id} className="card p-5 space-y-3">
+                  <p className="text-green-800 leading-relaxed whitespace-pre-wrap">
+                    {a.content}
+                  </p>
 
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-3 text-sm text-green-500">
-                    <span className="font-medium text-green-700">
-                      {a.author?.name}
-                    </span>
-                    <span className="badge bg-green-50 text-green-600 border border-green-200 text-xs">
-                      {a.author?.points || 0} pts
-                    </span>
-                  </div>
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-3 text-sm text-green-500">
+                      <span className="font-medium text-green-700">{a.author?.name}</span>
+                      <span className="badge bg-green-50 text-green-600 border border-green-200 text-xs">
+                        {a.author?.points || 0} pts
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleLikeAnswer(a._id)}
-                      disabled={likingAnswerId === a._id || isOwnAnswer}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs transition-all ${
-                        likedByUser
-                          ? 'bg-teal-50 border-teal-300 text-teal-700'
-                          : 'bg-green-50 hover:bg-teal-50 border-green-200 text-green-600'
-                      } ${isOwnAnswer ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    >
-                      <ThumbsUp size={11} /> {a.upvotes?.length || 0}
-                    </button>
-
-                    {isOwnAnswer && (
+                    <div className="flex items-center gap-2">
                       <button
-                        onClick={() => handleDeleteAnswer(a._id)}
-                        disabled={deletingAnswerId === a._id}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs hover:bg-rose-100"
+                        onClick={() => handleLikeAnswer(a._id)}
+                        disabled={likingAnswerId === a._id || isOwnAnswer}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs transition-all ${
+                          likedByUser
+                            ? 'bg-teal-50 border-teal-300 text-teal-700'
+                            : 'bg-green-50 hover:bg-teal-50 border-green-200 text-green-600'
+                        } ${isOwnAnswer ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
-                        <Trash2 size={11} />
-                        {deletingAnswerId === a._id ? 'Deleting...' : 'Delete'}
+                        <ThumbsUp size={11} /> {a.upvotes?.length || 0}
                       </button>
-                    )}
+
+                      {isOwnAnswer && (
+                        <button
+                          onClick={() => handleDeleteAnswer(a._id)}
+                          disabled={deletingAnswerId === a._id}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs hover:bg-rose-100"
+                        >
+                          <Trash2 size={11} />
+                          {deletingAnswerId === a._id ? 'Deleting...' : 'Delete'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
-      {canAnswer ? (
+      {isEssay && canAnswer ? (
         <div className="card p-5 space-y-3">
-          <h3 className="font-display font-semibold text-green-900">
-            Your Answer
-          </h3>
+          <h3 className="font-display font-semibold text-green-900">Your Answer</h3>
 
           <textarea
             className="input h-36 resize-none"
@@ -414,6 +532,14 @@ export default function QuestionDetailPage() {
             value={answerContent}
             onChange={(e) => setAnswerContent(e.target.value)}
           />
+
+          <p
+            className={`text-sm ${
+              answerContent.trim().length < 50 ? 'text-red-500' : 'text-green-600'
+            }`}
+          >
+            {answerContent.trim().length}/50 characters minimum
+          </p>
 
           <button
             onClick={handleAnswer}
@@ -423,26 +549,23 @@ export default function QuestionDetailPage() {
             {submitting ? 'Submitting...' : 'Submit Answer (+15 pts)'}
           </button>
         </div>
-      ) : user ? (
+      ) : isEssay && user ? (
         <div className="card p-5 text-center text-green-600">
           {question.isClosed
             ? 'This question is closed. You cannot add an answer.'
             : question.status !== 'active'
             ? `This question is ${question.status}. You cannot add an answer.`
-            : (question.answers?.length || 0) >= 10
-            ? 'This question already has the maximum of 10 answers.'
+            : (question.answers?.length || 0) >= 5
+            ? 'This question already has the maximum of 5 answers.'
             : 'You cannot answer this question.'}
         </div>
-      ) : (
+      ) : isEssay ? (
         <div className="card p-5 text-center text-green-600">
-          <Link
-            to="/login"
-            className="text-teal-600 hover:text-teal-700 font-medium"
-          >
+          <Link to="/login" className="text-teal-600 hover:text-teal-700 font-medium">
             Login to answer this question
           </Link>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

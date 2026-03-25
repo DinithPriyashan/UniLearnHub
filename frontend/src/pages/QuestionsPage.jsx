@@ -1,12 +1,36 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { MessageSquare, ThumbsUp, Eye, Award, Filter, CheckCircle } from 'lucide-react';
+import {
+  MessageSquare,
+  ThumbsUp,
+  Eye,
+  Award,
+  Filter,
+  CheckCircle,
+  FileText,
+  ListChecks,
+} from 'lucide-react';
+
+const faculties = [
+  'Engineering',
+  'Science',
+  'Business',
+  'Medicine',
+  'Arts & Humanities',
+  'Law',
+  'Computing',
+  'Education',
+];
 
 export default function QuestionsPage() {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ module: '', faculty: '' });
+  const [filters, setFilters] = useState({
+    module: '',
+    faculty: '',
+    questionType: '',
+  });
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
 
@@ -16,7 +40,9 @@ export default function QuestionsPage() {
       const params = {
         page,
         limit: 10,
-        ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)),
+        ...Object.fromEntries(
+          Object.entries(filters).filter(([, value]) => value !== '')
+        ),
       };
 
       const res = await axios.get('/api/questions', { params });
@@ -34,6 +60,99 @@ export default function QuestionsPage() {
   useEffect(() => {
     fetchQuestions();
   }, [fetchQuestions]);
+
+  const essayQuestions = questions.filter(
+    (q) => (q.questionType || 'essay') === 'essay'
+  );
+
+  const mcqQuestions = questions.filter(
+    (q) => (q.questionType || 'essay') === 'mcq'
+  );
+
+  const renderQuestionCard = (q) => {
+    const isEssay = (q.questionType || 'essay') === 'essay';
+    const hasBestAnswer = q.answers?.some((a) => a.isBestAnswer);
+    const mcqResponseCount = q.mcqResponses?.length || 0;
+
+    return (
+      <Link
+        key={q._id}
+        to={`/questions/${q._id}`}
+        className="card card-hover p-5 block space-y-3"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-medium text-green-900 leading-snug">
+                {q.title}
+              </h3>
+
+              <span
+                className={`badge shrink-0 flex items-center gap-1 border ${
+                  isEssay
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}
+              >
+                {isEssay ? <FileText size={10} /> : <ListChecks size={10} />}
+                {isEssay ? 'Essay' : 'MCQ'}
+              </span>
+            </div>
+
+            <p className="text-green-600 text-sm line-clamp-2">{q.content}</p>
+          </div>
+
+          {isEssay && hasBestAnswer && (
+            <span className="badge bg-emerald-50 text-emerald-700 shrink-0 flex items-center gap-1 border border-emerald-200">
+              <CheckCircle size={10} />
+              Best Answer
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-4 text-xs text-green-500 flex-wrap">
+          <span className="badge bg-teal-50 text-teal-700">{q.module}</span>
+
+          {q.faculty && (
+            <span className="badge bg-green-50 text-green-600">{q.faculty}</span>
+          )}
+
+          <span className="flex items-center gap-1">
+            <ThumbsUp size={11} />
+            {q.upvotes?.length || 0}
+          </span>
+
+          {isEssay ? (
+            <span className="flex items-center gap-1">
+              <MessageSquare size={11} />
+              {q.answers?.length || 0} answers
+            </span>
+          ) : (
+            <span className="flex items-center gap-1">
+              <ListChecks size={11} />
+              {mcqResponseCount} responses
+            </span>
+          )}
+
+          <span className="flex items-center gap-1">
+            <Eye size={11} />
+            {q.views || 0}
+          </span>
+
+          {isEssay && hasBestAnswer && (
+            <span className="flex items-center gap-1 text-emerald-600 font-medium">
+              <Award size={11} />
+              Resolved
+            </span>
+          )}
+
+          <span className="ml-auto text-green-400">
+            by {q.author?.name?.split(' ')[0] || 'Unknown'}
+          </span>
+        </div>
+      </Link>
+    );
+  };
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -53,7 +172,6 @@ export default function QuestionsPage() {
         </Link>
       </div>
 
-      {/* Filters */}
       <div className="card p-4 flex flex-wrap gap-3 items-center">
         <Filter size={16} className="text-green-500" />
 
@@ -62,20 +180,39 @@ export default function QuestionsPage() {
           placeholder="Module..."
           value={filters.module}
           onChange={(e) => {
-            setFilters((f) => ({ ...f, module: e.target.value }));
+            setFilters((prev) => ({ ...prev, module: e.target.value }));
             setPage(1);
           }}
         />
 
-        <input
-          className="input py-1.5 text-sm w-40"
-          placeholder="Faculty..."
+        <select
+          className="input py-1.5 text-sm w-48"
           value={filters.faculty}
           onChange={(e) => {
-            setFilters((f) => ({ ...f, faculty: e.target.value }));
+            setFilters((prev) => ({ ...prev, faculty: e.target.value }));
             setPage(1);
           }}
-        />
+        >
+          <option value="">All Faculties</option>
+          {faculties.map((faculty) => (
+            <option key={faculty} value={faculty}>
+              {faculty}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="input py-1.5 text-sm w-40"
+          value={filters.questionType}
+          onChange={(e) => {
+            setFilters((prev) => ({ ...prev, questionType: e.target.value }));
+            setPage(1);
+          }}
+        >
+          <option value="">All Types</option>
+          <option value="essay">Essay</option>
+          <option value="mcq">MCQ</option>
+        </select>
       </div>
 
       {loading ? (
@@ -89,77 +226,57 @@ export default function QuestionsPage() {
       ) : questions.length === 0 ? (
         <div className="text-center py-20 text-green-500">
           <MessageSquare size={40} className="mx-auto mb-3 opacity-40" />
-          <p>No questions yet</p>
+          <p>No questions found for selected filters</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {questions.map((q) => {
-            const hasBestAnswer = q.answers?.some((a) => a.isBestAnswer);
+        <div className="space-y-8">
+          {(filters.questionType === '' || filters.questionType === 'essay') && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <FileText size={18} className="text-indigo-600" />
+                <h2 className="text-xl font-semibold text-green-900">
+                  Essay Questions
+                </h2>
+                <span className="badge bg-indigo-50 text-indigo-700">
+                  {essayQuestions.length}
+                </span>
+              </div>
 
-            return (
-              <Link
-                key={q._id}
-                to={`/questions/${q._id}`}
-                className="card card-hover p-5 block space-y-3"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 space-y-1">
-                    <h3 className="font-medium text-green-900 leading-snug">
-                      {q.title}
-                    </h3>
-                    <p className="text-green-600 text-sm line-clamp-2">
-                      {q.content}
-                    </p>
-                  </div>
-
-                  {hasBestAnswer && (
-                    <span className="badge bg-emerald-50 text-emerald-700 shrink-0 flex items-center gap-1 border border-emerald-200">
-                      <CheckCircle size={10} />
-                      Best Answer
-                    </span>
-                  )}
+              {essayQuestions.length === 0 ? (
+                <div className="card p-6 text-green-500 text-sm">
+                  No essay questions found.
                 </div>
-
-                <div className="flex items-center gap-4 text-xs text-green-500 flex-wrap">
-                  <span className="badge bg-teal-50 text-teal-700">
-                    {q.module}
-                  </span>
-
-                  {q.faculty && (
-                    <span className="badge bg-green-50 text-green-600">
-                      {q.faculty}
-                    </span>
-                  )}
-
-                  <span className="flex items-center gap-1">
-                    <ThumbsUp size={11} />
-                    {q.upvotes?.length || 0}
-                  </span>
-
-                  <span className="flex items-center gap-1">
-                    <MessageSquare size={11} />
-                    {q.answers?.length || 0} answers
-                  </span>
-
-                  <span className="flex items-center gap-1">
-                    <Eye size={11} />
-                    {q.views || 0}
-                  </span>
-
-                  {hasBestAnswer && (
-                    <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                      <Award size={11} />
-                      Resolved
-                    </span>
-                  )}
-
-                  <span className="ml-auto text-green-400">
-                    by {q.author?.name?.split(' ')[0] || 'Unknown'}
-                  </span>
+              ) : (
+                <div className="space-y-3">
+                  {essayQuestions.map((q) => renderQuestionCard(q))}
                 </div>
-              </Link>
-            );
-          })}
+              )}
+            </div>
+          )}
+
+          {(filters.questionType === '' || filters.questionType === 'mcq') && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <ListChecks size={18} className="text-amber-600" />
+                <h2 className="text-xl font-semibold text-green-900">
+                  MCQ Questions
+                </h2>
+                <span className="badge bg-amber-50 text-amber-700">
+                  {mcqQuestions.length}
+                </span>
+              </div>
+
+              {mcqQuestions.length === 0 ? (
+                <div className="card p-6 text-green-500 text-sm">
+                  No MCQ questions found.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {mcqQuestions.map((q) => renderQuestionCard(q))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

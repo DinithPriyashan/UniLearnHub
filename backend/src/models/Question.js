@@ -1,39 +1,77 @@
 const mongoose = require('mongoose');
 
-const answerSchema = new mongoose.Schema({
-  content: { type: String, required: true },
-  author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-  isBestAnswer: { type: Boolean, default: false },
-  comments: [{
-    content: String,
-    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    createdAt: { type: Date, default: Date.now }
-  }],
-}, { timestamps: true });
-
-const questionSchema = new mongoose.Schema({
-  title: { type: String, required: true },
-  content: { type: String, required: true },
-  author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  module: { type: String, required: true },
-  moduleTags: [String],
-  faculty: { type: String },
-  year: { type: Number },
-  answers: [answerSchema],
-  upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-  views: { type: Number, default: 0 },
-  isClosed: { type: Boolean, default: false },
-  reports: [{
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    reason: String
-  }],
-  status: {
-    type: String,
-    enum: ['active', 'moderated', 'removed'],
-    default: 'active'
+const commentSchema = new mongoose.Schema(
+  {
+    content: { type: String, required: true, trim: true },
+    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },
-  similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
-}, { timestamps: true });
+  { timestamps: true }
+);
+
+const answerSchema = new mongoose.Schema(
+  {
+    content: { type: String, required: true, trim: true },
+    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    isBestAnswer: { type: Boolean, default: false },
+    comments: [commentSchema],
+  },
+  { timestamps: true }
+);
+
+const mcqOptionSchema = new mongoose.Schema(
+  {
+    text: { type: String, required: true, trim: true },
+  },
+  { _id: false }
+);
+
+const mcqResponseSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    selectedOption: { type: Number, required: true, min: 0, max: 3 },
+  },
+  { timestamps: true }
+);
+
+const questionSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    content: { type: String, required: true, trim: true },
+    module: { type: String, required: true, trim: true },
+    faculty: { type: String, default: '' },
+    year: { type: Number },
+
+    questionType: {
+      type: String,
+      enum: ['essay', 'mcq'],
+      default: 'essay',
+    },
+
+    mcqOptions: {
+      type: [mcqOptionSchema],
+      default: [],
+    },
+
+    mcqResponses: {
+      type: [mcqResponseSchema],
+      default: [],
+    },
+
+    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    answers: { type: [answerSchema], default: [] },
+    upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    views: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['active', 'reported', 'resolved', 'deleted'],
+      default: 'active',
+    },
+    isClosed: { type: Boolean, default: false },
+    similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
+    moduleTags: [{ type: String }],
+  },
+  { timestamps: true }
+);
 
 module.exports = mongoose.model('Question', questionSchema);
