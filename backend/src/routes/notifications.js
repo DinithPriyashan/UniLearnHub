@@ -1,14 +1,21 @@
 const express = require('express');
-const router  = express.Router();
-const { protect } = require('../middleware/auth');
+const router = express.Router();
+
+const { protect } = require('../middleware/auth'); // ✅ CORRECT
+
 const {
   getNotifications,
   markAllRead,
   deleteNotification,
 } = require('../controllers/notificationController');
 
-router.get('/',        protect, getNotifications);
-router.put('/read',    protect, markAllRead);
-router.delete('/:id',  protect, deleteNotification);
+// Get notifications
+router.get('/', protect, getNotifications);
+
+// Mark all as read
+router.put('/read-all', protect, markAllRead);
+
+// Delete notification
+router.delete('/:id', protect, deleteNotification);
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Question = require('../models/Question');
 const User = require('../models/User');
+const { notifyNewQandA } = require('./notificationController');
 
 // =========================
 // Helpers
@@ -256,9 +257,7 @@ exports.getQuestion = async (req, res) => {
   }
 };
 
-// =========================
 // Create question with duplicate check
-// =========================
 exports.createQuestion = async (req, res) => {
   try {
     const {
@@ -289,6 +288,7 @@ exports.createQuestion = async (req, res) => {
       });
     }
 
+    // 🔍 Check similar questions
     const similar = await findSimilarQuestions(title);
 
     if (similar.length > 0) {
@@ -300,7 +300,8 @@ exports.createQuestion = async (req, res) => {
       });
     }
 
-    const cleanOptions = questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
+    const cleanOptions =
+      questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
 
     const question = await Question.create({
       title: title.trim(),
@@ -315,21 +316,32 @@ exports.createQuestion = async (req, res) => {
       similarQuestions: similar.map((q) => q._id),
     });
 
+    // 🎯 Add points
     await User.findByIdAndUpdate(req.user._id, {
       $inc: { points: 5 },
     });
 
+    // 📦 Populate
     const populatedQuestion = await Question.findById(question._id).populate(
       'author',
       'name points badges faculty year role'
     );
 
+      const user = await User.findById(req.user._id);
+
+      const message = `${user.name} posted a new question: "${question.title}"`;
+
+      console.log("🔥 Creating notification:", message); // DEBUG
+
+      await notifyNewQandA(message, req.user._id);
+      
     res.status(201).json({
       success: true,
       message: 'Question created successfully',
       question: populatedQuestion,
     });
   } catch (err) {
+    console.error(err);
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to create question',
@@ -873,3 +885,4 @@ exports.reportQuestion = async (req, res) => {
     });
   }
 };
+

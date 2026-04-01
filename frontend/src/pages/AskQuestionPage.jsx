@@ -40,14 +40,14 @@ export default function AskQuestionPage() {
 
     if (!form.title.trim()) {
       newErrors.title = 'Question title is required';
-    } else if (form.title.trim().length < 10) {
-      newErrors.title = 'Title must be at least 10 characters';
+    } else if (form.title.trim().length < 30) {
+      newErrors.title = 'Title must be at least 30 characters';
     }
 
     if (!form.content.trim()) {
       newErrors.content = 'Question details are required';
-    } else if (form.content.trim().length < 20) {
-      newErrors.content = 'Question details must be at least 20 characters';
+    } else if (form.content.trim().length < 40) {
+      newErrors.content = 'Question details must be at least 40 characters';
     }
 
     if (!form.module.trim()) {
@@ -237,7 +237,7 @@ export default function AskQuestionPage() {
               }
             />
             <p className="text-xs mt-1 text-green-500">
-              {form.title.trim().length}/10 minimum characters
+              {form.title.trim().length}/30 minimum characters
             </p>
             {errors.title && (
               <p className="text-red-500 text-sm mt-1">{errors.title}</p>
@@ -279,7 +279,7 @@ export default function AskQuestionPage() {
               }
             />
             <p className="text-xs mt-1 text-green-500">
-              {form.content.trim().length}/20 minimum characters
+              {form.content.trim().length}/40 minimum characters
             </p>
             {errors.content && (
               <p className="text-red-500 text-sm mt-1">{errors.content}</p>

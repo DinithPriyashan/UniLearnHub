@@ -88,10 +88,11 @@ export default function Layout() {
                 </Link>
 
                 {/* Notifications */}
-                <button className="relative p-2 text-gray-300 hover:text-white hover:bg-gray-800 rounded-xl transition-all">
+                <Link to="/notifications" className="relative p-2 text-gray-300 hover:text-white hover:bg-gray-800 rounded-xl transition-all">
                   <Bell size={18} />
+                  {/* Display notification count */}
                   <span className="absolute top-1 right-1 w-2 h-2 bg-amber-400 rounded-full" />
-                </button>
+                </Link>
 
                 {/* Profile avatar */}
                 <Link to="/profile"
