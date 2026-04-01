@@ -12,7 +12,15 @@ const isValidModuleCode = (module = '') => MODULE_REGEX.test(module.trim());
 
 const normalizeMcqOptions = (options = []) => {
   if (!Array.isArray(options)) return [];
-  return options.map((opt) => ({ text: String(opt || '').trim() })).filter((opt) => opt.text);
+
+  return options
+    .map((opt) => {
+      if (typeof opt === 'object' && opt !== null) {
+        return { text: String(opt.text || '').trim() };
+      }
+      return { text: String(opt || '').trim() };
+    })
+    .filter((opt) => opt.text);
 };
 
 const validateQuestionPayload = ({
@@ -40,11 +48,11 @@ const validateQuestionPayload = ({
     return 'Module must be exactly 6 characters and start with a capital letter (example: IT3030)';
   }
 
-  if (!['essay', 'mcq'].includes(questionType)) {
-    return 'Question type must be either essay or mcq';
+  if (!['essay', 'mcq', 'multiple_choice_question'].includes(questionType)) {
+    return 'Question type must be either essay, mcq, or multiple_choice_question';
   }
 
-  if (questionType === 'mcq') {
+  if (questionType === 'mcq' || questionType === 'multiple_choice_question') {
     const cleanOptions = normalizeMcqOptions(mcqOptions);
 
     if (cleanOptions.length !== 4) {
@@ -56,7 +64,10 @@ const validateQuestionPayload = ({
       return 'All MCQ options are required';
     }
 
-    const uniqueTexts = new Set(cleanOptions.map((opt) => opt.text.toLowerCase()));
+    const uniqueTexts = new Set(
+      cleanOptions.map((opt) => opt.text.toLowerCase())
+    );
+
     if (uniqueTexts.size !== 4) {
       return 'MCQ options must be different from each other';
     }
@@ -182,7 +193,7 @@ exports.getQuestions = async (req, res) => {
       filter.year = Number(year);
     }
 
-    if (questionType && ['essay', 'mcq'].includes(questionType)) {
+    if (questionType && ['essay', 'mcq', 'multiple_choice_question'].includes(questionType)) {
       filter.questionType = questionType;
     }
 
@@ -277,8 +288,6 @@ exports.createQuestion = async (req, res) => {
       module,
       questionType,
       mcqOptions,
-      minTitle: 10,
-      minContent: 20,
     });
 
     if (validationError) {
@@ -288,20 +297,12 @@ exports.createQuestion = async (req, res) => {
       });
     }
 
-    // 🔍 Check similar questions
     const similar = await findSimilarQuestions(title);
 
-    if (similar.length > 0) {
-      return res.status(200).json({
-        success: true,
-        hasSimilar: true,
-        similar,
-        message: 'Similar questions found. Consider checking them first.',
-      });
-    }
-
     const cleanOptions =
-      questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
+      questionType === 'mcq' || questionType === 'multiple_choice_question'
+        ? normalizeMcqOptions(mcqOptions)
+        : [];
 
     const question = await Question.create({
       title: title.trim(),
@@ -316,32 +317,19 @@ exports.createQuestion = async (req, res) => {
       similarQuestions: similar.map((q) => q._id),
     });
 
-    // 🎯 Add points
-    await User.findByIdAndUpdate(req.user._id, {
-      $inc: { points: 5 },
-    });
+    await User.findByIdAndUpdate(req.user._id, { $inc: { points: 5 } });
 
-    // 📦 Populate
     const populatedQuestion = await Question.findById(question._id).populate(
       'author',
       'name points badges faculty year role'
     );
 
-      const user = await User.findById(req.user._id);
-
-      const message = `${user.name} posted a new question: "${question.title}"`;
-
-      console.log("🔥 Creating notification:", message); // DEBUG
-
-      await notifyNewQandA(message, req.user._id);
-      
     res.status(201).json({
       success: true,
       message: 'Question created successfully',
       question: populatedQuestion,
     });
   } catch (err) {
-    console.error(err);
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to create question',
@@ -383,7 +371,8 @@ exports.forceCreateQuestion = async (req, res) => {
     }
 
     const similar = await findSimilarQuestions(title);
-    const cleanOptions = questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
+    const cleanOptions = questionType === 'mcq' || questionType === 'multiple_choice_question'
+     ? normalizeMcqOptions(mcqOptions) : [];
 
     const question = await Question.create({
       title: title.trim(),
@@ -487,7 +476,8 @@ exports.addAnswer = async (req, res) => {
       });
     }
 
-    if (question.questionType === 'mcq') {
+    if (question.questionType === 'mcq' ||
+      question.questionType === 'multiple_choice_question') {
       return res.status(400).json({
         success: false,
         message: 'MCQ questions do not accept long text answers. Please select one option.',
@@ -558,7 +548,7 @@ exports.addAnswer = async (req, res) => {
 // =========================
 exports.submitMcqAnswer = async (req, res) => {
   try {
-    const { selectedOption } = req.body;
+    const { selectedOptions = [] } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({
@@ -576,34 +566,101 @@ exports.submitMcqAnswer = async (req, res) => {
       });
     }
 
-    if (question.questionType !== 'mcq') {
+    if (
+      question.questionType !== 'mcq' &&
+      question.questionType !== 'multiple_choice_question'
+    ) {
       return res.status(400).json({
         success: false,
         message: 'This is not an MCQ question',
       });
     }
 
-    if (![0, 1, 2, 3].includes(Number(selectedOption))) {
+    if (!Array.isArray(selectedOptions) || selectedOptions.length < 1) {
       return res.status(400).json({
         success: false,
-        message: 'Please select one valid option',
+        message: 'Please select at least one answer',
       });
     }
 
-    const existingResponse = question.mcqResponses.find(
+    const validOptionTexts = (question.mcqOptions || []).map((opt) => opt.text);
+
+    const cleanedSelections = selectedOptions
+      .map((opt) => String(opt).trim())
+      .filter((opt) => validOptionTexts.includes(opt));
+
+    if (cleanedSelections.length < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected answers are invalid',
+      });
+    }
+
+    if (question.questionType === 'mcq' && cleanedSelections.length !== 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select only one answer for MCQ questions',
+      });
+    }
+
+    if (question.questionType === 'multiple_choice_question') {
+      const uniqueSelections = new Set(
+        cleanedSelections.map((opt) => opt.toLowerCase())
+      );
+
+      if (uniqueSelections.size !== cleanedSelections.length) {
+        return res.status(400).json({
+          success: false,
+          message: 'Duplicate selected answers are not allowed',
+        });
+      }
+    }
+
+    // Allow only one answer per user
+    const alreadyAnswered = question.mcqResponses.find(
       (r) => r.user.toString() === req.user._id.toString()
     );
 
-    if (existingResponse) {
-      existingResponse.selectedOption = Number(selectedOption);
+    if (alreadyAnswered) {
+      return res.status(400).json({
+        success: false,
+        message: 'You have already answered this question. Only one submission is allowed.',
+      });
+    }
+
+    if (question.questionType === 'mcq') {
+      question.mcqResponses.push({
+        user: req.user._id,
+        selectedOption: cleanedSelections[0],
+        selectedOptions: [],
+      });
     } else {
       question.mcqResponses.push({
         user: req.user._id,
-        selectedOption: Number(selectedOption),
+        selectedOption: null,
+        selectedOptions: cleanedSelections,
       });
     }
 
     await question.save();
+
+    let points = 5;
+
+    const correctAnswers = (question.mcqOptions || [])
+      .filter((opt) => opt.correct)
+      .map((opt) => opt.text);
+
+    const isCorrect =
+      cleanedSelections.every((opt) => correctAnswers.includes(opt)) &&
+      cleanedSelections.length === correctAnswers.length;
+
+    if (isCorrect) {
+      points += 5;
+    }
+
+    await User.findByIdAndUpdate(req.user._id, {
+      $inc: { points },
+    });
 
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
@@ -613,7 +670,9 @@ exports.submitMcqAnswer = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'MCQ answer submitted successfully',
+      message: isCorrect
+        ? `Correct! +${points} points`
+        : `Answer submitted successfully! +${points} points`,
       question: updatedQuestion,
     });
   } catch (err) {

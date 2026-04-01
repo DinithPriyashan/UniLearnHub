@@ -69,8 +69,15 @@ export default function QuestionsPage() {
     (q) => (q.questionType || 'essay') === 'mcq'
   );
 
+  const mcqMultipleChoiceQuestions = questions.filter(
+    (q) => (q.questionType || 'essay') === 'multiple_choice_question'
+  );
+
   const renderQuestionCard = (q) => {
-    const isEssay = (q.questionType || 'essay') === 'essay';
+    const questionType = q.questionType || 'essay';
+    const isEssay = questionType === 'essay';
+    const isMultipleChoice = questionType === 'multiple_choice_question';
+    const isMcq = questionType === 'mcq';
     const hasBestAnswer = q.answers?.some((a) => a.isBestAnswer);
     const mcqResponseCount = q.mcqResponses?.length || 0;
 
@@ -78,24 +85,30 @@ export default function QuestionsPage() {
       <Link
         key={q._id}
         to={`/questions/${q._id}`}
-        className="card card-hover p-5 block space-y-3"
+        className="card card-hover p-5 block space-y-3 transition-transform transform hover:scale-105"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-medium text-green-900 leading-snug">
+              <h3 className="font-medium text-green-900 leading-snug hover:text-green-700 transition duration-300">
                 {q.title}
               </h3>
 
               <span
                 className={`badge shrink-0 flex items-center gap-1 border ${
                   isEssay
-                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                    ? 'bg-indigo-600 text-white border-indigo-700'
+                    : isMultipleChoice
+                    ? 'bg-blue-600 text-white border-blue-700'
+                    : 'bg-yellow-600 text-white border-yellow-700'
                 }`}
               >
                 {isEssay ? <FileText size={10} /> : <ListChecks size={10} />}
-                {isEssay ? 'Essay' : 'MCQ'}
+                {isEssay
+                  ? 'Essay'
+                  : isMultipleChoice
+                  ? 'Multiple Choice Question'
+                  : 'MCQ'}
               </span>
             </div>
 
@@ -103,7 +116,7 @@ export default function QuestionsPage() {
           </div>
 
           {isEssay && hasBestAnswer && (
-            <span className="badge bg-emerald-50 text-emerald-700 shrink-0 flex items-center gap-1 border border-emerald-200">
+            <span className="badge bg-emerald-600 text-white shrink-0 flex items-center gap-1 border border-emerald-700">
               <CheckCircle size={10} />
               Best Answer
             </span>
@@ -111,10 +124,10 @@ export default function QuestionsPage() {
         </div>
 
         <div className="flex items-center gap-4 text-xs text-green-500 flex-wrap">
-          <span className="badge bg-teal-50 text-teal-700">{q.module}</span>
+          <span className="badge bg-teal-600 text-white">{q.module}</span>
 
           {q.faculty && (
-            <span className="badge bg-green-50 text-green-600">{q.faculty}</span>
+            <span className="badge bg-green-600 text-white">{q.faculty}</span>
           )}
 
           <span className="flex items-center gap-1">
@@ -172,11 +185,11 @@ export default function QuestionsPage() {
         </Link>
       </div>
 
-      <div className="card p-4 flex flex-wrap gap-3 items-center">
-        <Filter size={16} className="text-green-500" />
+      <div className="card p-4 flex flex-wrap gap-3 items-center bg-light-gray rounded-lg">
+        <Filter size={16} className="text-dark" />
 
         <input
-          className="input py-1.5 text-sm w-40"
+          className="input py-1.5 text-sm w-40 bg-light-gray text-dark rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
           placeholder="Module..."
           value={filters.module}
           onChange={(e) => {
@@ -186,7 +199,7 @@ export default function QuestionsPage() {
         />
 
         <select
-          className="input py-1.5 text-sm w-48"
+          className="input py-1.5 text-sm w-48 bg-light-gray text-dark rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
           value={filters.faculty}
           onChange={(e) => {
             setFilters((prev) => ({ ...prev, faculty: e.target.value }));
@@ -202,7 +215,7 @@ export default function QuestionsPage() {
         </select>
 
         <select
-          className="input py-1.5 text-sm w-40"
+          className="input py-1.5 text-sm w-52 bg-light-gray text-dark rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
           value={filters.questionType}
           onChange={(e) => {
             setFilters((prev) => ({ ...prev, questionType: e.target.value }));
@@ -212,6 +225,9 @@ export default function QuestionsPage() {
           <option value="">All Types</option>
           <option value="essay">Essay</option>
           <option value="mcq">MCQ</option>
+          <option value="multiple_choice_question">
+            Multiple Choice Question
+          </option>
         </select>
       </div>
 
@@ -233,11 +249,11 @@ export default function QuestionsPage() {
           {(filters.questionType === '' || filters.questionType === 'essay') && (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <FileText size={18} className="text-indigo-600" />
+                <FileText size={18} className="text-indigo-700" />
                 <h2 className="text-xl font-semibold text-green-900">
                   Essay Questions
                 </h2>
-                <span className="badge bg-indigo-50 text-indigo-700">
+                <span className="badge bg-indigo-600 text-white">
                   {essayQuestions.length}
                 </span>
               </div>
@@ -257,11 +273,11 @@ export default function QuestionsPage() {
           {(filters.questionType === '' || filters.questionType === 'mcq') && (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <ListChecks size={18} className="text-amber-600" />
+                <ListChecks size={18} className="text-yellow-700" />
                 <h2 className="text-xl font-semibold text-green-900">
                   MCQ Questions
                 </h2>
-                <span className="badge bg-amber-50 text-amber-700">
+                <span className="badge bg-yellow-600 text-white">
                   {mcqQuestions.length}
                 </span>
               </div>
@@ -273,6 +289,31 @@ export default function QuestionsPage() {
               ) : (
                 <div className="space-y-3">
                   {mcqQuestions.map((q) => renderQuestionCard(q))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {(filters.questionType === '' ||
+            filters.questionType === 'multiple_choice_question') && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <ListChecks size={18} className="text-blue-700" />
+                <h2 className="text-xl font-semibold text-green-900">
+                  Multiple Choice Questions
+                </h2>
+                <span className="badge bg-blue-600 text-white">
+                  {mcqMultipleChoiceQuestions.length}
+                </span>
+              </div>
+
+              {mcqMultipleChoiceQuestions.length === 0 ? (
+                <div className="card p-6 text-green-500 text-sm">
+                  No Multiple Choice questions found.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {mcqMultipleChoiceQuestions.map((q) => renderQuestionCard(q))}
                 </div>
               )}
             </div>
