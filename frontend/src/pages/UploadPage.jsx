@@ -1,692 +1,682 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import {
-  Upload, Tag, X, FileText, Sparkles, ArrowRight,
-  CheckCircle, GraduationCap,
-  ChevronDown, Lock, Zap, File, Image,
-  Star, Shield, Info, Loader
+  Upload, Tag, X, FileText, CheckCircle,
+  AlertCircle, Info, Loader
 } from 'lucide-react';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const faculties = [
-  'Computing', 'Engineering', 'Science', 'Business',
-  'Medicine', 'Law', 'Arts & Humanities', 'Education'
+const FACULTIES    = ['Computing','Engineering','Science','Business','Medicine','Law','Arts & Humanities','Education'];
+const ALLOWED_EXTS = ['.pdf','.doc','.docx','.ppt','.pptx','.jpg','.jpeg','.png'];
+const ALLOWED_MIME = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'image/jpeg','image/png',
 ];
+const MAX_FILE_MB   = 50;
+const MIN_TITLE     = 10;
+const MAX_TITLE     = 150;
+const MAX_DESC      = 500;
+const MIN_DESC      = 20;
+const MODULE_REGEX  = /^[A-Za-z]{2}\d{4}$/;
+const MAX_PRICE     = 10000;
+const MIN_PRICE     = 1;
 
-const FILE_ICONS = {
-  'application/pdf': { icon: FileText, color: 'text-rose-500', bg: 'bg-rose-50' },
-  'application/msword': { icon: File, color: 'text-blue-500', bg: 'bg-blue-50' },
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': { icon: File, color: 'text-blue-500', bg: 'bg-blue-50' },
-  'application/vnd.ms-powerpoint': { icon: File, color: 'text-orange-500', bg: 'bg-orange-50' },
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation': { icon: File, color: 'text-orange-500', bg: 'bg-orange-50' },
-  'image/jpeg': { icon: Image, color: 'text-emerald-500', bg: 'bg-emerald-50' },
-  'image/png': { icon: Image, color: 'text-emerald-500', bg: 'bg-emerald-50' },
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+const fmtSize = (b) => {
+  if (b < 1024)          return `${b} B`;
+  if (b < 1024 * 1024)   return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / 1024 / 1024).toFixed(2)} MB`;
 };
 
-const TYPE_OPTIONS = [
-  { value: 'lecture_note', label: 'Lecture Note', icon: '📝', desc: 'Class notes & summaries', gradient: 'from-emerald-500 to-green-600', bg: 'bg-emerald-50', border: 'border-emerald-200', ring: 'ring-emerald-400' },
-  { value: 'past_paper', label: 'Past Paper', icon: '📄', desc: 'Previous exam papers', gradient: 'from-amber-500 to-orange-600', bg: 'bg-amber-50', border: 'border-amber-200', ring: 'ring-amber-400' },
-  { value: 'slide', label: 'Slide', icon: '🖥️', desc: 'Presentation slides', gradient: 'from-cyan-500 to-teal-600', bg: 'bg-cyan-50', border: 'border-cyan-200', ring: 'ring-cyan-400' },
-  { value: 'other', label: 'Other', icon: '📎', desc: 'Other study materials', gradient: 'from-rose-500 to-pink-600', bg: 'bg-rose-50', border: 'border-rose-200', ring: 'ring-rose-400' },
-];
+const fileIcon = (name = '') => {
+  const ext = name.split('.').pop()?.toLowerCase();
+  return { pdf:'📄', doc:'📝', docx:'📝', ppt:'📊', pptx:'📊', jpg:'🖼️', jpeg:'🖼️', png:'🖼️' }[ext] || '📎';
+};
 
-// ─── FadeIn ───────────────────────────────────────────────────────────────────
+// ─── Per-field validation helpers ─────────────────────────────────────────────
+const validateFile = (f) => {
+  if (!f) return '';
+  const ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
+  if (!ALLOWED_EXTS.includes(ext))
+    return `File type "${ext}" not allowed. Accepted: ${ALLOWED_EXTS.join(', ')}`;
+  if (!ALLOWED_MIME.includes(f.type) && f.type !== '')   // some browsers don't send MIME
+    return `Invalid file content detected. Please upload a genuine ${ext} file.`;
+  if (f.size > MAX_FILE_MB * 1024 * 1024)
+    return `File is too large (${fmtSize(f.size)}). Maximum size is ${MAX_FILE_MB} MB.`;
+  if (f.size === 0)
+    return 'File appears to be empty.';
+  return '';
+};
 
-function FadeIn({ children, className = '', delay = 0 }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
+const validateTitle = (v) => {
+  const s = v.trim();
+  if (!s)                  return 'Title is required.';
+  if (s.length < MIN_TITLE) return `Title must be at least ${MIN_TITLE} characters.`;
+  if (s.length > MAX_TITLE) return `Title must not exceed ${MAX_TITLE} characters.`;
+  if (/^[^a-zA-Z]+$/.test(s)) return 'Title must contain at least one letter.';
+  return '';
+};
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) setVisible(true); },
-      { threshold: 0.1 }
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
+const validateDescription = (v) => {
+  const s = (v || '').trim();
+  if (!s) return '';                    // optional
+  if (s.length < MIN_DESC) return `If provided, description must be at least ${MIN_DESC} characters.`;
+  if (s.length > MAX_DESC) return `Description must not exceed ${MAX_DESC} characters.`;
+  return '';
+};
 
+
+
+// ...
+
+const validateModule = (v) => {
+  const s = (v || '').trim();
+  if (!s) return 'Module code is required.';
+  if (!MODULE_REGEX.test(s))
+    return 'Module must be 2–4 letters followed by exactly 4 digits (e.g. CS3012, EE2301).';
+  return '';
+};
+
+const validateFaculty = (v) => (!v ? 'Please select a faculty.' : '');
+
+const validatePrice = (price, isPremium) => {
+  if (!isPremium) return '';
+  if (!price && price !== 0) return 'Price is required for premium resources.';
+  const p = Number(price);
+  if (isNaN(p) || !Number.isInteger(p)) return 'Price must be a whole number.';
+  if (p < MIN_PRICE) return `Price must be at least LKR ${MIN_PRICE}.`;
+  if (p > MAX_PRICE) return `Price must not exceed LKR ${MAX_PRICE}.`;
+  return '';
+};
+
+// ─── CharCounter component ────────────────────────────────────────────────────
+const CharCount = ({ current, min, max }) => {
+  const pct     = (current / max) * 100;
+  const nearMax = pct >= 90;
+  const atMin   = current > 0 && current < min;
   return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ease-out ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
-        } ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
+    <span className={`text-xs ml-auto ${nearMax ? 'text-rose-500' : atMin ? 'text-amber-500' : 'text-green-400'}`}>
+      {current}/{max}
+    </span>
   );
-}
+};
 
-// ─── Progress Steps ───────────────────────────────────────────────────────────
+// ─── FieldError component ─────────────────────────────────────────────────────
+const FieldError = ({ msg }) => msg ? (
+  <p className="flex items-center gap-1 text-rose-500 text-xs mt-1">
+    <AlertCircle size={11} /> {msg}
+  </p>
+) : null;
 
-function StepIndicator({ currentStep, steps }) {
-  return (
-    <div className="flex items-center justify-between relative">
-      <div className="absolute top-5 left-8 right-8 h-0.5 bg-green-100">
-        <div
-          className="h-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-500 rounded-full"
-          style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
-        />
-      </div>
-      {steps.map((step, idx) => (
-        <div key={step.label} className="relative flex flex-col items-center gap-2 z-10">
-          <div className={`w-10 h-10 rounded-full flex items-center justify-center
-            text-sm font-bold transition-all duration-300 ${idx + 1 <= currentStep
-              ? 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-500/25'
-              : 'bg-white border-2 border-green-200 text-green-400'
-            }`}>
-            {idx + 1 < currentStep
-              ? <CheckCircle size={18} />
-              : <step.icon size={16} />}
-          </div>
-          <span className={`text-xs font-medium hidden sm:block ${idx + 1 <= currentStep ? 'text-teal-700' : 'text-green-400'
-            }`}>
-            {step.label}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
+// ─── FieldOk component ───────────────────────────────────────────────────────
+const FieldOk = ({ show }) => show ? (
+  <CheckCircle size={14} className="text-emerald-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+) : null;
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
+// ─── Main Component ───────────────────────────────────────────────────────────
 export default function UploadPage() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [suggestedTags, setSuggestedTags] = useState([]);
-  const [file, setFile] = useState(null);
-  const [dragActive, setDragActive] = useState(false);
-  const fileInputRef = useRef(null);
 
+  // ── File state ──
+  const [file, setFile]         = useState(null);
+  const [fileErr, setFileErr]   = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounter             = useRef(0);
+  const inputRef                = useRef(null);
+  const lastFileName            = useRef('');   // duplicate file guard
+
+  // ── Form state ──
   const [form, setForm] = useState({
-    title: '', description: '', type: 'lecture_note', faculty: '', year: '1',
-    semester: '1', module: '', isPremium: false, price: '', tags: [],
+    title:'', description:'', type:'lecture_note',
+    faculty:'', year:'1', semester:'1',
+    module:'', isPremium:false, price:'', tags:[],
   });
 
-  const getStep = () => {
-    if (!form.title || !form.type) return 1;
-    if (!form.faculty || !form.module) return 2;
-    if (!file) return 3;
-    return 4;
+  // ── Per-field touched & error state ──
+  const [touched, setTouched] = useState({});
+  const [errors,  setErrors]  = useState({});
+
+  // ── UI state ──
+  const [loading,   setLoading]   = useState(false);
+  const [progress,  setProgress]  = useState(0);
+  const [submitCooldown, setSubmitCooldown] = useState(false);
+  const [suggestedTags,  setSuggestedTags]  = useState([]);
+
+  // ── Touch a field ──
+  const touch = (field) => setTouched(t => ({ ...t, [field]: true }));
+
+  // ── Validate one field ──
+  const validateField = useCallback((field, value, formOverride) => {
+    const f = formOverride || form;
+    let err = '';
+    switch (field) {
+      case 'file':        err = validateFile(value);                        break;
+      case 'title':       err = validateTitle(value);                       break;
+      case 'description': err = validateDescription(value);                 break;
+      case 'module':      err = validateModule(value);                      break;
+      case 'faculty':     err = validateFaculty(value);                     break;
+      case 'price':       err = validatePrice(value, f.isPremium);          break;
+      default: break;
+    }
+    setErrors(e => ({ ...e, [field]: err }));
+    return err;
+  }, [form]);
+
+  // ── Validate all fields at once, return true if clean ──
+  const validateAll = () => {
+    const errs = {
+      file:        validateFile(file),
+      title:       validateTitle(form.title),
+      description: validateDescription(form.description),
+      module:      validateModule(form.module),
+      faculty:     validateFaculty(form.faculty),
+      price:       validatePrice(form.price, form.isPremium),
+    };
+    setErrors(errs);
+    setTouched({ file:true, title:true, description:true, module:true, faculty:true, price:true });
+    return !Object.values(errs).some(Boolean);
   };
 
-  const steps = [
-    { label: 'Details', icon: FileText },
-    { label: 'Module', icon: GraduationCap },
-    { label: 'File', icon: Upload },
-    { label: 'Review', icon: CheckCircle },
-  ];
+  // ── File handling ──
+  const acceptFile = (f) => {
+    // Duplicate guard — same filename selected twice
+    if (f.name === lastFileName.current && file) {
+      toast('Same file already selected.', { icon: 'ℹ️' });
+      return;
+    }
+    const err = validateFile(f);
+    setFileErr(err);
+    setErrors(e => ({ ...e, file: err }));
+    setTouched(t => ({ ...t, file: true }));
+    if (!err) {
+      setFile(f);
+      lastFileName.current = f.name;
+    }
+  };
 
+  const removeFile = (e) => {
+    e.stopPropagation();
+    setFile(null);
+    setFileErr('');
+    setErrors(e2 => ({ ...e2, file: '' }));
+    lastFileName.current = '';
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  // ── Drag events ──
+  const onDragEnter = useCallback((e) => {
+    e.preventDefault(); e.stopPropagation();
+    dragCounter.current += 1;
+    if (dragCounter.current === 1) setIsDragging(true);
+  }, []);
+
+  const onDragLeave = useCallback((e) => {
+    e.preventDefault(); e.stopPropagation();
+    dragCounter.current -= 1;
+    if (dragCounter.current === 0) setIsDragging(false);
+  }, []);
+
+  const onDragOver = useCallback((e) => {
+    e.preventDefault(); e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const onDrop = useCallback((e) => {
+    e.preventDefault(); e.stopPropagation();
+    dragCounter.current = 0;
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) acceptFile(dropped);
+  }, [file]); // eslint-disable-line
+
+  // ── Smart tag fetch ──
   const fetchTags = async () => {
     if (!form.title && !form.module) return;
     try {
       const res = await axios.post('/api/resources/suggest-tags', {
-        title: form.title, module: form.module, description: form.description
+        title: form.title, module: form.module, description: form.description,
       });
-      setSuggestedTags(res.data.tags || []);
-    } catch {
-      // Silently fail - tags are optional
-    }
+      setSuggestedTags(res.data.tags);
+    } catch {}
   };
 
-  const addTag = (tag) => {
-    if (!form.tags.includes(tag)) {
-      setForm(f => ({ ...f, tags: [...f.tags, tag] }));
-    }
-  };
+  const addTag    = (t) => { if (!form.tags.includes(t)) setForm(f => ({ ...f, tags:[...f.tags,t] })); };
+  const removeTag = (t) => setForm(f => ({ ...f, tags: f.tags.filter(x => x !== t) }));
+  const set       = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const removeTag = (tag) => {
-    setForm(f => ({ ...f, tags: f.tags.filter(t => t !== tag) }));
-  };
-
-  // ── Drag & Drop ──
-  const handleDrag = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === 'dragenter' || e.type === 'dragover') setDragActive(true);
-    else if (e.type === 'dragleave') setDragActive(false);
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files?.[0]) setFile(e.dataTransfer.files[0]);
-  };
-
-  // FIX: Remove file without opening picker
-  const handleRemoveFile = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
+  // ── Submit ──
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!file) { toast.error('Please select a file'); return; }
+    if (!validateAll()) {
+      toast.error('Please fix the errors before submitting.');
+      return;
+    }
+    if (submitCooldown) return;
+
     setLoading(true);
+    setProgress(0);
+
     try {
       const data = new FormData();
-      Object.entries(form).forEach(([k, v]) => {
-        if (k !== 'tags' && k !== 'isPremium') data.append(k, v);
-      });
-      data.append('isPremium', form.isPremium);
-      data.append('file', file);
-      // FIX: Send tags to backend
-      form.tags.forEach(t => data.append('moduleTags', t));
+      data.append('title',       form.title.trim());
+      data.append('description', form.description.trim());
+      data.append('type',        form.type);
+      data.append('faculty',     form.faculty);
+      data.append('year',        form.year);
+      data.append('semester',    form.semester);
+      data.append('module',      form.module.trim().toUpperCase());
+      data.append('isPremium',   form.isPremium);
+      data.append('price',       form.price || '0');
+      data.append('file',        file);
+
       await axios.post('/api/resources', data, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (ev) => {
+          if (ev.total) setProgress(Math.round((ev.loaded * 100) / ev.total));
+        },
       });
+
       toast.success('Resource uploaded! Pending admin approval.');
       navigate('/resources');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Upload failed');
+      const msg = err.response?.data?.message || 'Upload failed. Please try again.';
+      toast.error(msg);
+
+      // If server returned multiple errors, show the first extra one too
+      const errs = err.response?.data?.errors;
+      if (errs?.length > 1) toast.error(errs[1], { duration: 4000 });
+
+      // Cooldown to prevent spam
+      setSubmitCooldown(true);
+      setTimeout(() => setSubmitCooldown(false), 4000);
+      setProgress(0);
     } finally {
       setLoading(false);
     }
   };
 
-  const fileInfo = file
-    ? FILE_ICONS[file.type] || { icon: File, color: 'text-green-500', bg: 'bg-green-50' }
-    : null;
-  const FileIcon = fileInfo?.icon;
+  // ─── Drop-zone style ──────────────────────────────────────────────────────
+  const dropClass = [
+    'relative rounded-2xl border-2 border-dashed transition-all duration-200 cursor-pointer',
+    file     ? 'border-teal-400 bg-teal-50'
+    : fileErr && touched.file ? 'border-rose-300 bg-rose-50/40'
+    : isDragging ? 'border-teal-500 bg-teal-50 scale-[1.01]'
+    : 'border-green-300 bg-white hover:border-teal-400 hover:bg-green-50',
+  ].join(' ');
+
+  // ─── Form completeness indicator ─────────────────────────────────────────
+  const steps = [
+    { label: 'File',    done: !!file && !fileErr },
+    { label: 'Title',   done: !validateTitle(form.title) },
+    { label: 'Module',  done: !validateModule(form.module) },
+    { label: 'Faculty', done: !validateFaculty(form.faculty) },
+    { label: 'Price',   done: !form.isPremium || !validatePrice(form.price, true) },
+  ];
+  const completedSteps = steps.filter(s => s.done).length;
+  const pct = Math.round((completedSteps / steps.length) * 100);
 
   return (
-    <>
-      <style>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
-        }
-        @keyframes shimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
-        }
-        @keyframes slideDown {
-          from { opacity: 0; transform: translateY(-8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeScale {
-          from { opacity: 0; transform: scale(0.95); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        .animate-float { animation: float 6s ease-in-out infinite; }
-        .animate-float-delayed { animation: float 7s ease-in-out 1s infinite; }
-        .animate-slide-down { animation: slideDown 0.3s ease-out; }
-        .animate-fade-scale { animation: fadeScale 0.3s ease-out; }
-      `}</style>
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
+      <div className="card p-8 space-y-6">
 
-      <div className="min-h-screen">
+        {/* Header */}
+        <div>
+          <h1 className="text-2xl font-display font-bold text-green-900">Upload Resource</h1>
+          <p className="text-green-600 mt-1 text-sm">Share notes, past papers or slides with the community</p>
+        </div>
 
-        {/* ── Hero Header ── */}
-        <div className="relative overflow-hidden bg-gradient-to-b from-green-50/80 to-white border-b border-green-100">
-          <div className="absolute inset-0 -z-10 opacity-20"
-            style={{
-              backgroundImage: 'radial-gradient(circle, #d1d5db 1px, transparent 1px)',
-              backgroundSize: '28px 28px',
-            }}
-          />
-          <div className="absolute -top-24 -right-24 w-64 h-64 bg-teal-200/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-48 h-48 bg-emerald-200/20 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Floating cards */}
-          <div className="absolute top-8 right-[10%] hidden lg:block animate-float">
-            <div className="bg-white/70 backdrop-blur rounded-xl shadow-lg shadow-green-900/5 border border-green-100 px-4 py-2 flex items-center gap-2">
-              <Shield size={16} className="text-emerald-500" />
-              <span className="text-xs font-medium text-green-700">Community Verified</span>
-            </div>
+        {/* Progress indicator */}
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-xs text-green-600">
+            <span>{completedSteps} of {steps.length} required fields complete</span>
+            <span>{pct}%</span>
           </div>
-          <div className="absolute bottom-12 right-[15%] hidden lg:block animate-float-delayed">
-            <div className="bg-white/70 backdrop-blur rounded-xl shadow-lg shadow-green-900/5 border border-green-100 px-4 py-2 flex items-center gap-2">
-              <Star size={16} className="text-amber-500" />
-              <span className="text-xs font-medium text-green-700">Earn Points</span>
-            </div>
+          <div className="h-1.5 bg-green-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-teal-500 rounded-full transition-all duration-300"
+              style={{ width: `${pct}%` }}
+            />
           </div>
-
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-            <FadeIn>
-              <div className="text-center space-y-4">
-                <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/70 backdrop-blur border border-teal-200 text-teal-700 text-sm font-medium shadow-sm">
-                  <Sparkles size={14} className="text-amber-500" />
-                  Share Knowledge
-                </div>
-                <h1 className="text-4xl sm:text-5xl font-display font-extrabold text-green-900 tracking-tight">
-                  Upload Resource
-                </h1>
-                <p className="text-green-600 text-base sm:text-lg max-w-md mx-auto">
-                  Share notes, past papers or slides with the community and earn contribution points
-                </p>
-              </div>
-            </FadeIn>
+          <div className="flex gap-3 flex-wrap pt-0.5">
+            {steps.map(s => (
+              <span key={s.label} className={`flex items-center gap-1 text-xs ${s.done ? 'text-emerald-600' : 'text-green-400'}`}>
+                {s.done
+                  ? <CheckCircle size={11} />
+                  : <div className="w-2.5 h-2.5 rounded-full border border-green-300" />
+                }
+                {s.label}
+              </span>
+            ))}
           </div>
         </div>
 
-        {/* ── Main Form ── */}
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 -mt-4 pb-16">
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
 
-          {/* Progress Steps */}
-          <FadeIn delay={100}>
-            <div className="bg-white rounded-2xl border border-green-100 shadow-sm p-6 mb-6">
-              <StepIndicator currentStep={getStep()} steps={steps} />
+          {/* ── Drop zone ── */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-green-800 text-sm font-medium">File *</label>
+              <span className="text-green-400 text-xs">
+                {ALLOWED_EXTS.join(' ')} · max {MAX_FILE_MB} MB
+              </span>
             </div>
-          </FadeIn>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+            <div
+              className={dropClass}
+              onDragEnter={onDragEnter}
+              onDragLeave={onDragLeave}
+              onDragOver={onDragOver}
+              onDrop={onDrop}
+              onClick={() => !file && inputRef.current?.click()}
+            >
+              <input
+                ref={inputRef}
+                type="file"
+                className="hidden"
+                accept={ALLOWED_EXTS.join(',')}
+                onChange={e => { const f = e.target.files?.[0]; if (f) acceptFile(f); e.target.value = ''; }}
+              />
 
-            {/* ── Section 1: Basic Details ── */}
-            <FadeIn delay={150}>
-              <div className="bg-white rounded-2xl border border-green-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300">
-                <div className="px-7 py-5 border-b border-green-50 bg-gradient-to-r from-green-50/50 to-transparent">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-md shadow-teal-500/20">
-                      <FileText size={18} className="text-white" />
-                    </div>
-                    <div>
-                      <h2 className="font-display font-bold text-green-900">Resource Details</h2>
-                      <p className="text-green-500 text-xs mt-0.5">Basic information about your resource</p>
-                    </div>
+              {/* Empty / dragging */}
+              {!file && (
+                <div className="py-10 px-6 text-center pointer-events-none">
+                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3 transition-all
+                    ${isDragging ? 'bg-teal-100' : touched.file && fileErr ? 'bg-rose-100' : 'bg-green-100'}`}>
+                    <Upload size={26} className={isDragging ? 'text-teal-600' : touched.file && fileErr ? 'text-rose-400' : 'text-green-400'} />
                   </div>
-                </div>
-
-                <div className="p-7 space-y-5">
-                  {/* Title */}
-                  <div>
-                    <label className="flex items-center gap-1.5 text-green-800 text-sm font-semibold mb-2">
-                      Title <span className="text-rose-400">*</span>
-                    </label>
-                    <input
-                      className="w-full py-3 px-4 text-sm rounded-xl border-2 border-green-200 bg-green-50/30 text-green-800 placeholder-green-400 focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all duration-200"
-                      placeholder="e.g. CS3012 Algorithm Design Past Paper 2023"
-                      required
-                      value={form.title}
-                      onChange={e => setForm({ ...form, title: e.target.value })}
-                      onBlur={fetchTags}
-                    />
-                  </div>
-
-                  {/* Description */}
-                  <div>
-                    <label className="flex items-center gap-1.5 text-green-800 text-sm font-semibold mb-2">
-                      Description
-                      <span className="text-green-400 text-xs font-normal">(optional)</span>
-                    </label>
-                    <textarea
-                      className="w-full py-3 px-4 text-sm rounded-xl border-2 border-green-200 bg-green-50/30 text-green-800 placeholder-green-400 h-28 resize-none focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all duration-200"
-                      placeholder="Brief description of the resource content..."
-                      value={form.description}
-                      onChange={e => setForm({ ...form, description: e.target.value })}
-                    />
-                  </div>
-
-                  {/* Type Selection Cards */}
-                  <div>
-                    <label className="flex items-center gap-1.5 text-green-800 text-sm font-semibold mb-3">
-                      Resource Type <span className="text-rose-400">*</span>
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {TYPE_OPTIONS.map(opt => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setForm({ ...form, type: opt.value })}
-                          className={`relative p-4 rounded-xl border-2 text-center transition-all duration-300 ${form.type === opt.value
-                            ? `${opt.border} ${opt.bg} ring-2 ${opt.ring}/30 shadow-sm`
-                            : 'border-green-200 bg-white hover:border-green-300 hover:bg-green-50/50'
-                            }`}
-                        >
-                          <span className="text-2xl block mb-2">{opt.icon}</span>
-                          <span className={`text-sm font-semibold block ${form.type === opt.value ? 'text-green-900' : 'text-green-700'}`}>
-                            {opt.label}
-                          </span>
-                          <span className="text-[10px] text-green-500 mt-0.5 block">{opt.desc}</span>
-                          {form.type === opt.value && (
-                            <div className="absolute -top-1.5 -right-1.5">
-                              <div className={`w-6 h-6 rounded-full bg-gradient-to-br ${opt.gradient} flex items-center justify-center shadow-sm`}>
-                                <CheckCircle size={12} className="text-white" />
-                              </div>
-                            </div>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* ── Section 2: Module Info ── */}
-            <FadeIn delay={200}>
-              <div className="bg-white rounded-2xl border border-green-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300">
-                <div className="px-7 py-5 border-b border-green-50 bg-gradient-to-r from-emerald-50/50 to-transparent">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-md shadow-emerald-500/20">
-                      <GraduationCap size={18} className="text-white" />
-                    </div>
-                    <div>
-                      <h2 className="font-display font-bold text-green-900">Module Information</h2>
-                      <p className="text-green-500 text-xs mt-0.5">Help students find your resource easily</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-7 space-y-5">
-                  {/* Faculty */}
-                  <div>
-                    <label className="flex items-center gap-1.5 text-green-800 text-sm font-semibold mb-2">
-                      Faculty <span className="text-rose-400">*</span>
-                    </label>
-                    <div className="relative">
-                      <select
-                        className="w-full py-3 px-4 text-sm rounded-xl border-2 border-green-200 bg-green-50/30 text-green-800 focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all duration-200 appearance-none cursor-pointer"
-                        value={form.faculty}
-                        onChange={e => setForm({ ...form, faculty: e.target.value })}
-                        required
-                      >
-                        <option value="">Select Faculty</option>
-                        {faculties.map(f => <option key={f} value={f}>{f}</option>)}
-                      </select>
-                      <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-green-400 pointer-events-none" />
-                    </div>
-                  </div>
-
-                  {/* Year, Semester, Module */}
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-green-800 text-sm font-semibold mb-2">Year</label>
-                      <div className="relative">
-                        <select
-                          className="w-full py-3 px-4 text-sm rounded-xl border-2 border-green-200 bg-green-50/30 text-green-800 focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all duration-200 appearance-none cursor-pointer"
-                          value={form.year}
-                          onChange={e => setForm({ ...form, year: e.target.value })}
-                        >
-                          {[1, 2, 3, 4, 5].map(y => <option key={y} value={y}>Year {y}</option>)}
-                        </select>
-                        <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-green-800 text-sm font-semibold mb-2">Semester</label>
-                      <div className="relative">
-                        <select
-                          className="w-full py-3 px-4 text-sm rounded-xl border-2 border-green-200 bg-green-50/30 text-green-800 focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all duration-200 appearance-none cursor-pointer"
-                          value={form.semester}
-                          onChange={e => setForm({ ...form, semester: e.target.value })}
-                        >
-                          <option value="1">Sem 1</option>
-                          <option value="2">Sem 2</option>
-                        </select>
-                        <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="flex items-center gap-1 text-green-800 text-sm font-semibold mb-2">
-                        Module <span className="text-rose-400">*</span>
-                      </label>
-                      <input
-                        className="w-full py-3 px-4 text-sm rounded-xl border-2 border-green-200 bg-green-50/30 text-green-800 placeholder-green-400 focus:border-teal-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all duration-200"
-                        placeholder="CS3012"
-                        required
-                        value={form.module}
-                        onChange={e => setForm({ ...form, module: e.target.value })}
-                        onBlur={fetchTags}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Smart Tags */}
-                  <div>
-                    <label className="flex items-center gap-2 text-green-800 text-sm font-semibold mb-2">
-                      <div className="w-5 h-5 rounded-md bg-teal-50 flex items-center justify-center">
-                        <Tag size={11} className="text-teal-600" />
-                      </div>
-                      Module Tags
-                      <span className="text-green-400 text-xs font-normal">(optional)</span>
-                    </label>
-
-                    {form.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {form.tags.map(t => (
-                          <span key={t} className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 animate-fade-scale">
-                            #{t}
-                            <button type="button" onClick={() => removeTag(t)} className="text-teal-400 hover:text-rose-500 transition-colors">
-                              <X size={12} />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {suggestedTags.length > 0 && (
-                      <div className="p-4 bg-gradient-to-br from-green-50/80 to-emerald-50/50 border border-green-200 rounded-xl space-y-3">
-                        <div className="flex items-center gap-2">
-                          <Zap size={13} className="text-amber-500" />
-                          <p className="text-xs font-semibold text-green-700">AI Suggested Tags</p>
-                          <span className="text-[10px] text-green-500">(click to add)</span>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {suggestedTags.filter(t => !form.tags.includes(t)).map(t => (
-                            <button key={t} type="button" onClick={() => addTag(t)}
-                              className="group text-xs font-medium px-3 py-1.5 rounded-lg bg-white border border-green-200 text-green-700 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 cursor-pointer transition-all duration-200 flex items-center gap-1">
-                              <span className="text-green-400 group-hover:text-teal-500 transition-colors">+</span>
-                              {t}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {suggestedTags.length === 0 && (form.title || form.module) && (
-                      <button type="button" onClick={fetchTags}
-                        className="flex items-center gap-2 text-xs text-teal-600 hover:text-teal-700 font-medium mt-1 transition-colors">
-                        <Sparkles size={12} />
-                        Get AI tag suggestions
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* ── Section 3: Premium Toggle ── */}
-            <FadeIn delay={250}>
-              <div className={`rounded-2xl border-2 overflow-hidden transition-all duration-300 ${form.isPremium
-                ? 'border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50/50 shadow-md shadow-amber-500/10'
-                : 'border-green-100 bg-white shadow-sm hover:shadow-md'
-                }`}>
-                <div className="p-7 space-y-4">
-                  {/* FIX: Removed <label> wrapper, use onClick on toggle only */}
-                  <div className="flex items-center gap-4">
-                    {/* Custom toggle - single onClick handler */}
-                    <button
-                      type="button"
-                      onClick={() => setForm({ ...form, isPremium: !form.isPremium })}
-                      className={`relative w-12 h-7 rounded-full transition-all duration-300 shrink-0 ${form.isPremium
-                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 shadow-inner'
-                        : 'bg-green-200'
-                        }`}
-                    >
-                      <div className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow-md transition-all duration-300 ${form.isPremium ? 'left-6' : 'left-1'
-                        }`} />
-                    </button>
-
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 ${form.isPremium
-                        ? 'bg-gradient-to-br from-amber-400 to-orange-500 shadow-md shadow-amber-500/20'
-                        : 'bg-green-50 border border-green-200'
-                        }`}>
-                        <Lock size={16} className={form.isPremium ? 'text-white' : 'text-green-400'} />
-                      </div>
-                      <div>
-                        <span className="font-display font-bold text-green-900 block">Premium Resource</span>
-                        <span className="text-xs text-green-500">Set a price for your resource</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {form.isPremium && (
-                    <div className="pl-16 space-y-3 animate-slide-down">
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-100/50 border border-amber-200">
-                        <Info size={13} className="text-amber-600 shrink-0" />
-                        <p className="text-xs text-amber-700">
-                          Students will need to purchase this resource to download it.
-                        </p>
-                      </div>
-                      <div>
-                        <label className="block text-amber-700 text-sm font-semibold mb-2">Price (LKR)</label>
-                        <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-amber-500 font-semibold text-sm">LKR</span>
-                          <input
-                            type="number"
-                            className="w-full py-3 pl-14 pr-4 text-sm rounded-xl border-2 border-amber-200 bg-white text-green-800 placeholder-amber-400 focus:border-amber-400 focus:outline-none focus:ring-4 focus:ring-amber-500/10 transition-all duration-200"
-                            placeholder="e.g. 500"
-                            min="0"
-                            value={form.price}
-                            onChange={e => setForm({ ...form, price: e.target.value })}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* ── Section 4: File Upload ── */}
-            <FadeIn delay={300}>
-              <div className="bg-white rounded-2xl border border-green-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300">
-                <div className="px-7 py-5 border-b border-green-50 bg-gradient-to-r from-cyan-50/50 to-transparent">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-md shadow-cyan-500/20">
-                      <Upload size={18} className="text-white" />
-                    </div>
-                    <div>
-                      <h2 className="font-display font-bold text-green-900">Upload File</h2>
-                      <p className="text-green-500 text-xs mt-0.5">PDF, DOC, DOCX, PPT, PPTX, JPG, PNG (max 50MB)</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-7">
-                  {/* FIX: Use div instead of label for drag area, trigger input manually */}
-                  <div
-                    className={`rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition-all duration-300 relative ${dragActive
-                      ? 'border-teal-400 bg-teal-50/50 scale-[1.01]'
-                      : file
-                        ? 'border-emerald-300 bg-emerald-50/30'
-                        : 'border-green-300 hover:border-teal-400 hover:bg-green-50/50'
-                      }`}
-                    onDragEnter={handleDrag}
-                    onDragLeave={handleDrag}
-                    onDragOver={handleDrag}
-                    onDrop={handleDrop}
-                    onClick={() => !file && fileInputRef.current?.click()}
-                  >
-                    {file ? (
-                      <div className="space-y-3">
-                        <div className={`w-16 h-16 mx-auto rounded-2xl ${fileInfo.bg} flex items-center justify-center`}>
-                          <FileIcon size={28} className={fileInfo.color} />
-                        </div>
-                        <div>
-                          <p className="font-display font-bold text-green-900">{file.name}</p>
-                          <p className="text-green-500 text-sm mt-1">
-                            {(file.size / 1024 / 1024).toFixed(2)} MB
-                          </p>
-                        </div>
-                        {/* FIX: stopPropagation prevents opening file picker */}
-                        <button
-                          type="button"
-                          onClick={handleRemoveFile}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-500 hover:text-rose-600 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition-colors"
-                        >
-                          <X size={12} /> Remove file
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-green-50 to-teal-50 border-2 border-green-200 border-dashed flex items-center justify-center group-hover:border-teal-300 transition-all duration-300">
-                          <Upload size={28} className="text-green-400" />
-                        </div>
-                        <div>
-                          <p className="text-green-700 font-semibold">
-                            <span className="text-teal-600">Click to upload</span> or drag &amp; drop
-                          </p>
-                          <p className="text-green-400 text-sm mt-1.5">
-                            Supports PDF, DOC, DOCX, PPT, PPTX, JPG, PNG
-                          </p>
-                          <p className="text-green-300 text-xs mt-1">Maximum file size: 50MB</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Hidden file input */}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      className="hidden"
-                      onChange={e => { if (e.target.files[0]) setFile(e.target.files[0]); }}
-                      accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png"
-                    />
-                  </div>
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* ── Submit ── */}
-            <FadeIn delay={350}>
-              <div className="space-y-4">
-                <div className="flex items-start gap-3 px-5 py-4 rounded-xl bg-teal-50/50 border border-teal-200">
-                  <Shield size={18} className="text-teal-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-teal-800">Quality Assurance</p>
-                    <p className="text-xs text-teal-600 mt-0.5">
-                      Your resource will be reviewed by our admin team before being published.
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className={`group relative w-full py-4 rounded-xl text-base font-bold flex items-center justify-center gap-3 transition-all duration-300 overflow-hidden ${loading
-                    ? 'bg-green-200 text-green-500 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-lg shadow-teal-500/25 hover:shadow-xl hover:shadow-teal-500/30 hover:-translate-y-0.5'
-                    }`}
-                >
-                  {/* Shimmer effect */}
-                  {!loading && (
-                    <div className="absolute inset-0"
-                      style={{
-                        background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)',
-                        backgroundSize: '200% 100%',
-                        animation: 'shimmer 3s infinite',
-                      }}
-                    />
-                  )}
-                  {loading ? (
-                    <>
-                      <Loader size={20} className="animate-spin" />
-                      Uploading...
-                    </>
+                  {isDragging ? (
+                    <p className="text-teal-600 font-medium">Drop your file here</p>
                   ) : (
                     <>
-                      <Upload size={18} />
-                      Upload Resource
-                      <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                      <p className="text-green-700 font-medium">Drag &amp; drop your file here</p>
+                      <p className="text-green-400 text-sm mt-0.5">or</p>
+                      <button
+                        type="button"
+                        onClick={e => { e.stopPropagation(); inputRef.current?.click(); }}
+                        className="mt-2 px-4 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium transition-all pointer-events-auto">
+                        Browse Files
+                      </button>
                     </>
                   )}
-                </button>
+                </div>
+              )}
+
+              {/* File selected */}
+              {file && (
+                <div className="py-4 px-5 flex items-center gap-4">
+                  <div className="w-11 h-11 bg-teal-100 rounded-xl flex items-center justify-center text-2xl shrink-0">
+                    {fileIcon(file.name)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-green-900 font-medium text-sm truncate">{file.name}</p>
+                    <p className="text-green-500 text-xs mt-0.5">{fmtSize(file.size)}</p>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <CheckCircle size={11} className="text-emerald-500" />
+                      <span className="text-emerald-600 text-xs">Ready to upload</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button" onClick={removeFile}
+                    className="shrink-0 p-1.5 rounded-lg hover:bg-rose-100 text-green-400 hover:text-rose-500 transition-all">
+                    <X size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+            <FieldError msg={touched.file ? fileErr : ''} />
+          </div>
+
+          {/* ── Title ── */}
+          <div>
+            <div className="flex items-center mb-1.5">
+              <label className="block text-green-800 text-sm font-medium">Title *</label>
+              <CharCount current={form.title.length} min={MIN_TITLE} max={MAX_TITLE} />
+            </div>
+            <div className="relative">
+              <input
+                className={`input pr-8 ${touched.title && errors.title ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-200' : touched.title && !errors.title ? 'border-emerald-300' : ''}`}
+                placeholder="e.g. CS3012 Algorithm Design Past Paper 2023"
+                maxLength={MAX_TITLE}
+                value={form.title}
+                onChange={e => { set('title', e.target.value); if (touched.title) validateField('title', e.target.value); }}
+                onBlur={() => { touch('title'); validateField('title', form.title); fetchTags(); }}
+              />
+              <FieldOk show={touched.title && !errors.title && form.title.length >= MIN_TITLE} />
+            </div>
+            <FieldError msg={touched.title ? errors.title : ''} />
+          </div>
+
+          {/* ── Description ── */}
+          <div>
+            <div className="flex items-center mb-1.5">
+              <label className="block text-green-800 text-sm font-medium">
+                Description <span className="text-green-500 font-normal">(optional)</span>
+              </label>
+              <CharCount current={(form.description || '').length} min={MIN_DESC} max={MAX_DESC} />
+            </div>
+            <textarea
+              className={`input h-24 resize-none ${touched.description && errors.description ? 'border-rose-300' : touched.description && form.description && !errors.description ? 'border-emerald-300' : ''}`}
+              placeholder={`Brief description — leave blank or write at least ${MIN_DESC} characters...`}
+              maxLength={MAX_DESC}
+              value={form.description}
+              onChange={e => { set('description', e.target.value); if (touched.description) validateField('description', e.target.value); }}
+              onBlur={() => { touch('description'); validateField('description', form.description); }}
+            />
+            <FieldError msg={touched.description ? errors.description : ''} />
+          </div>
+
+          {/* ── Type + Faculty ── */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-green-800 text-sm font-medium mb-1.5">Type *</label>
+              <select className="input" value={form.type} onChange={e => set('type', e.target.value)}>
+                <option value="lecture_note">Lecture Note</option>
+                <option value="past_paper">Past Paper</option>
+                <option value="slide">Slide</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-green-800 text-sm font-medium mb-1.5">Faculty *</label>
+              <select
+                className={`input ${touched.faculty && errors.faculty ? 'border-rose-300' : touched.faculty && !errors.faculty ? 'border-emerald-300' : ''}`}
+                value={form.faculty}
+                onChange={e => { set('faculty', e.target.value); touch('faculty'); validateField('faculty', e.target.value); }}
+                onBlur={() => { touch('faculty'); validateField('faculty', form.faculty); }}
+              >
+                <option value="">Select Faculty</option>
+                {FACULTIES.map(f => <option key={f} value={f}>{f}</option>)}
+              </select>
+              <FieldError msg={touched.faculty ? errors.faculty : ''} />
+            </div>
+          </div>
+
+          {/* ── Year + Semester + Module ── */}
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="block text-green-800 text-sm font-medium mb-1.5">Year</label>
+              <select className="input" value={form.year} onChange={e => set('year', e.target.value)}>
+                {[1,2,3,4].map(y => <option key={y} value={y}>Year {y}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-green-800 text-sm font-medium mb-1.5">Semester</label>
+              <select className="input" value={form.semester} onChange={e => set('semester', e.target.value)}>
+                <option value="1">Sem 1</option>
+                <option value="2">Sem 2</option>
+              </select>
+            </div>
+            <div>
+  <label className="block text-green-800 text-sm font-medium mb-1.5">Module *</label>
+  <div className="relative">
+    <input
+      className={`input uppercase ${touched.module && errors.module ? 'border-rose-300' : touched.module && !errors.module ? 'border-emerald-300' : ''}`}
+      placeholder="CS3012"
+      value={form.module}
+      onChange={e => {
+        const raw = e.target.value.toUpperCase();
+
+        // Allow only letters + digits
+        const cleaned = raw.replace(/[^A-Z0-9]/g, "");
+
+        // Extract up to 4 LETTERS
+        const letters = cleaned.match(/^[A-Z]{0,4}/)?.[0] || "";
+
+        // Extract up to 4 DIGITS AFTER letters
+        const digits = cleaned
+          .slice(letters.length)
+          .replace(/\D/g, "")
+          .slice(0, 4);
+
+        const finalValue = letters + digits;
+
+        set("module", finalValue);
+
+        if (touched.module) validateField("module", finalValue);
+      }}
+      onBlur={() => {
+        touch("module");
+        validateField("module", form.module);
+        fetchTags();
+      }}
+    />
+    <FieldOk show={touched.module && !errors.module && !!form.module} />
+  </div>
+  <FieldError msg={touched.module ? errors.module : ''} />
+</div>
+``
+          </div>
+
+          {/* Module format hint */}
+          {!touched.module && (
+            <p className="flex items-center gap-1 text-green-400 text-xs -mt-3">
+              <Info size={4} /> Module code format: 2–4 letters + 3–5 digits, e.g. CS3012 or EE2301
+            </p>
+          )}
+
+          {/* ── Smart Tags ── */}
+          <div>
+            <label className="block text-green-800 text-sm font-medium mb-1.5 flex items-center gap-1.5">
+              <Tag size={13} /> Module Tags
+              <span className="text-green-500 font-normal">(auto-suggested)</span>
+            </label>
+            {form.tags.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-2">
+                {form.tags.map(t => (
+                  <span key={t} className="badge bg-teal-50 text-teal-700 border border-teal-200 flex items-center gap-1">
+                    {t}
+                    <button type="button" onClick={() => removeTag(t)} className="hover:text-rose-500 transition-colors">
+                      <X size={10} />
+                    </button>
+                  </span>
+                ))}
               </div>
-            </FadeIn>
-          </form>
-        </div>
+            )}
+            {suggestedTags.filter(t => !form.tags.includes(t)).length > 0 && (
+              <div className="p-3 bg-green-50 border border-green-200 rounded-xl space-y-2">
+                <p className="text-xs text-green-600 font-medium">Suggested — click to add:</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestedTags.filter(t => !form.tags.includes(t)).map(t => (
+                    <button key={t} type="button" onClick={() => addTag(t)}
+                      className="badge bg-white border border-green-200 text-green-700 hover:bg-teal-50 hover:border-teal-300 cursor-pointer transition-all">
+                      + {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── Premium toggle ── */}
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-3">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.isPremium}
+                onChange={e => {
+                  set('isPremium', e.target.checked);
+                  if (!e.target.checked) {
+                    set('price', '');
+                    setErrors(err => ({ ...err, price: '' }));
+                  }
+                }}
+                className="w-4 h-4 rounded accent-teal-600"
+              />
+              <div>
+                <span className="text-green-800 font-medium text-sm">Mark as Premium</span>
+                <p className="text-amber-600 text-xs mt-0.5">Students must purchase to download</p>
+              </div>
+            </label>
+            {form.isPremium && (
+              <div>
+                <div className="flex items-center mb-1">
+                  <label className="block text-amber-700 text-sm font-medium">
+                    Price (LKR) * <span className="font-normal text-amber-500">LKR {MIN_PRICE}–{MAX_PRICE.toLocaleString()}</span>
+                  </label>
+                </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min={MIN_PRICE}
+                    max={MAX_PRICE}
+                    step="1"
+                    className={`input border-amber-200 focus:border-amber-400 ${touched.price && errors.price ? 'border-rose-300' : touched.price && !errors.price && form.price ? 'border-emerald-300' : ''}`}
+                    placeholder="e.g. 500"
+                    value={form.price}
+                    onChange={e => {
+                      set('price', e.target.value);
+                      if (touched.price) validateField('price', e.target.value, { ...form, isPremium: true });
+                    }}
+                    onBlur={() => { touch('price'); validateField('price', form.price, { ...form, isPremium: true }); }}
+                  />
+                  <FieldOk show={touched.price && !errors.price && !!form.price} />
+                </div>
+                <FieldError msg={touched.price ? errors.price : ''} />
+              </div>
+            )}
+          </div>
+
+          {/* ── Upload progress ── */}
+          {loading && progress > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs text-green-600">
+                <span className="flex items-center gap-1"><Loader size={11} className="animate-spin" /> Uploading...</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="h-2 bg-green-100 rounded-full overflow-hidden">
+                <div className="h-full bg-teal-600 rounded-full transition-all duration-300" style={{ width:`${progress}%` }} />
+              </div>
+            </div>
+          )}
+
+          {/* ── Submit ── */}
+          <button
+            type="submit"
+            disabled={loading || submitCooldown}
+            className="btn-primary w-full py-3 text-base font-medium flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {loading
+              ? <><Loader size={16} className="animate-spin" /> Uploading {progress}%</>
+              : submitCooldown
+              ? 'Please wait...'
+              : <><Upload size={16} /> Upload Resource</>
+            }
+          </button>
+
+          {submitCooldown && (
+            <p className="text-center text-amber-600 text-xs">
+              Waiting a moment before allowing re-submission...
+            </p>
+          )}
+
+        </form>
       </div>
-    </>
+    </div>
   );
 }
