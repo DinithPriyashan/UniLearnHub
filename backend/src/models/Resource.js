@@ -16,9 +16,10 @@ const resourceSchema = new mongoose.Schema({
   semester: { type: Number, required: true },
   module: { type: String, required: true },
   moduleTags: [String],
-  fileUrl: { type: String, required: true },
+  fileUrl:  { type: String, required: true },
   fileName: { type: String },
   fileSize: { type: Number },
+  fileHash: { type: String, default: '' }, // SHA-256 for duplicate detection
   uploader: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   isPremium: { type: Boolean, default: false },
   price: { type: Number, default: 0 },
