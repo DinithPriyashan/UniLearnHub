@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Question = require('../models/Question');
 const User = require('../models/User');
-const { notifyNewQandA } = require('./notificationController');
+const { notifyNewQandA, createNotification } = require('./notificationController');
 
 // =========================
 // Helpers
@@ -104,11 +104,17 @@ const findSimilarQuestions = async (title = '') => {
 // =========================
 // Helper: award best answer points safely
 // =========================
-const rewardBestAnswerIfChanged = async (question, previousBestAnswerId, newBestAnswer) => {
+const rewardBestAnswerIfChanged = async (
+  question,
+  previousBestAnswerId,
+  newBestAnswer
+) => {
   if (!newBestAnswer) return;
 
   const newBestId = newBestAnswer._id.toString();
-  const oldBestId = previousBestAnswerId ? previousBestAnswerId.toString() : null;
+  const oldBestId = previousBestAnswerId
+    ? previousBestAnswerId.toString()
+    : null;
 
   if (oldBestId === newBestId) return;
 
@@ -121,6 +127,23 @@ const rewardBestAnswerIfChanged = async (question, previousBestAnswerId, newBest
         earnedAt: new Date(),
       },
     },
+  });
+
+  await createNotification({
+    userId: newBestAnswer.author,
+    title: 'Best Answer Selected',
+    message:
+      'Your answer has been selected as the best answer automatically. You earned 25 points and received a Best Answer badge.',
+    type: 'success',
+    link: `/questions/${question._id}`,
+  });
+
+  await createNotification({
+    userId: newBestAnswer.author,
+    title: 'Points Earned',
+    message: 'You earned 25 points for getting the best answer.',
+    type: 'points',
+    link: `/questions/${question._id}`,
   });
 };
 
@@ -268,7 +291,10 @@ exports.getQuestion = async (req, res) => {
   }
 };
 
+// =========================
 // Create question with duplicate check
+// =========================
+
 exports.createQuestion = async (req, res) => {
   try {
     const {
@@ -291,6 +317,14 @@ exports.createQuestion = async (req, res) => {
     });
 
     if (validationError) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Question Submission Failed',
+        message: validationError,
+        type: 'error',
+        link: '/ask-question',
+      });
+
       return res.status(400).json({
         success: false,
         message: validationError,
@@ -319,6 +353,30 @@ exports.createQuestion = async (req, res) => {
 
     await User.findByIdAndUpdate(req.user._id, { $inc: { points: 5 } });
 
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Posted Successfully',
+      message: 'Your question was posted successfully. You earned 5 points.',
+      type: 'success',
+      link: `/questions/${question._id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 5 points for posting a new question.',
+      type: 'points',
+      link: `/questions/${question._id}`,
+    });
+
+    await notifyNewQandA({
+      title: 'New Question Posted',
+      message: `${req.user.name} posted a new question in ${module.trim().toUpperCase()}.`,
+      senderId: req.user._id,
+      type: 'question',
+      link: `/questions/${question._id}`,
+    });
+
     const populatedQuestion = await Question.findById(question._id).populate(
       'author',
       'name points badges faculty year role'
@@ -330,13 +388,20 @@ exports.createQuestion = async (req, res) => {
       question: populatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Submission Failed',
+      message: err.message || 'Failed to create question',
+      type: 'error',
+      link: '/ask-question',
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to create question',
     });
   }
 };
-
 // =========================
 // Force create question
 // =========================
@@ -364,6 +429,14 @@ exports.forceCreateQuestion = async (req, res) => {
     });
 
     if (validationError) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Question Submission Failed',
+        message: validationError,
+        type: 'error',
+        link: '/ask-question',
+      });
+
       return res.status(400).json({
         success: false,
         message: validationError,
@@ -371,8 +444,11 @@ exports.forceCreateQuestion = async (req, res) => {
     }
 
     const similar = await findSimilarQuestions(title);
-    const cleanOptions = questionType === 'mcq' || questionType === 'multiple_choice_question'
-     ? normalizeMcqOptions(mcqOptions) : [];
+
+    const cleanOptions =
+      questionType === 'mcq' || questionType === 'multiple_choice_question'
+        ? normalizeMcqOptions(mcqOptions)
+        : [];
 
     const question = await Question.create({
       title: title.trim(),
@@ -391,6 +467,32 @@ exports.forceCreateQuestion = async (req, res) => {
       $inc: { points: 5 },
     });
 
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Posted Successfully',
+      message: 'Your question was posted successfully. You earned 5 points.',
+      type: 'success',
+      link: `/questions/${question._id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 5 points for posting a new question.',
+      type: 'points',
+      link: `/questions/${question._id}`,
+    });
+
+    await notifyNewQandA({
+      title: 'New Question Posted',
+      message: `${req.user.name || 'A user'} posted a new question in ${module
+        .trim()
+        .toUpperCase()}.`,
+      senderId: req.user._id,
+      type: 'question',
+      link: `/questions/${question._id}`,
+    });
+
     const populatedQuestion = await Question.findById(question._id).populate(
       'author',
       'name points badges faculty year role'
@@ -402,6 +504,14 @@ exports.forceCreateQuestion = async (req, res) => {
       question: populatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Submission Failed',
+      message: err.message || 'Failed to force create question',
+      type: 'error',
+      link: '/ask-question',
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to force create question',
@@ -461,30 +571,69 @@ exports.addAnswer = async (req, res) => {
     const { content } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'Invalid question ID',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Invalid question ID',
       });
     }
 
-    const question = await Question.findById(req.params.id);
+    const question = await Question.findById(req.params.id).populate(
+      'author',
+      'name'
+    );
 
     if (!question) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'Question not found',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(404).json({
         success: false,
         message: 'Question not found',
       });
     }
 
-    if (question.questionType === 'mcq' ||
-      question.questionType === 'multiple_choice_question') {
+    if (
+      question.questionType === 'mcq' ||
+      question.questionType === 'multiple_choice_question'
+    ) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message:
+          'MCQ questions do not accept long text answers. Please select one option.',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
-        message: 'MCQ questions do not accept long text answers. Please select one option.',
+        message:
+          'MCQ questions do not accept long text answers. Please select one option.',
       });
     }
 
     if (!content || content.trim().length < 50) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'Answer must be at least 50 characters',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Answer must be at least 50 characters',
@@ -492,6 +641,14 @@ exports.addAnswer = async (req, res) => {
     }
 
     if (question.isClosed) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'This question is closed',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This question is closed',
@@ -499,6 +656,14 @@ exports.addAnswer = async (req, res) => {
     }
 
     if (question.status !== 'active') {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'This question is not available for answering',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This question is not available for answering',
@@ -506,6 +671,14 @@ exports.addAnswer = async (req, res) => {
     }
 
     if (question.answers.length >= 5) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'This question already has the maximum of 5 answers',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This question already has the maximum of 5 answers',
@@ -524,6 +697,32 @@ exports.addAnswer = async (req, res) => {
       $inc: { points: 15 },
     });
 
+    await createNotification({
+      userId: req.user._id,
+      title: 'Answer Submitted Successfully',
+      message: 'Your answer was added successfully. You earned 15 points.',
+      type: 'success',
+      link: `/questions/${req.params.id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 15 points for submitting an answer.',
+      type: 'points',
+      link: `/questions/${req.params.id}`,
+    });
+
+    if (question.author && question.author._id.toString() !== req.user._id.toString()) {
+      await createNotification({
+        userId: question.author._id,
+        title: 'New Answer Received',
+        message: `${req.user.name || 'A user'} answered your question.`,
+        type: 'answer',
+        link: `/questions/${req.params.id}`,
+      });
+    }
+
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
@@ -536,6 +735,14 @@ exports.addAnswer = async (req, res) => {
       question: updatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'Answer Submission Failed',
+      message: err.message || 'Failed to add answer',
+      type: 'error',
+      link: `/questions/${req.params.id}`,
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to add answer',
@@ -551,15 +758,34 @@ exports.submitMcqAnswer = async (req, res) => {
     const { selectedOptions = [] } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Invalid question ID',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Invalid question ID',
       });
     }
 
-    const question = await Question.findById(req.params.id);
+    const question = await Question.findById(req.params.id).populate(
+      'author',
+      'name'
+    );
 
     if (!question) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Question not found',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(404).json({
         success: false,
         message: 'Question not found',
@@ -570,6 +796,14 @@ exports.submitMcqAnswer = async (req, res) => {
       question.questionType !== 'mcq' &&
       question.questionType !== 'multiple_choice_question'
     ) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'This is not an MCQ question',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This is not an MCQ question',
@@ -577,6 +811,14 @@ exports.submitMcqAnswer = async (req, res) => {
     }
 
     if (!Array.isArray(selectedOptions) || selectedOptions.length < 1) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Please select at least one answer',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Please select at least one answer',
@@ -590,6 +832,14 @@ exports.submitMcqAnswer = async (req, res) => {
       .filter((opt) => validOptionTexts.includes(opt));
 
     if (cleanedSelections.length < 1) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Selected answers are invalid',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Selected answers are invalid',
@@ -597,6 +847,14 @@ exports.submitMcqAnswer = async (req, res) => {
     }
 
     if (question.questionType === 'mcq' && cleanedSelections.length !== 1) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Please select only one answer for MCQ questions',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Please select only one answer for MCQ questions',
@@ -609,6 +867,14 @@ exports.submitMcqAnswer = async (req, res) => {
       );
 
       if (uniqueSelections.size !== cleanedSelections.length) {
+        await createNotification({
+          userId: req.user._id,
+          title: 'MCQ Submission Failed',
+          message: 'Duplicate selected answers are not allowed',
+          type: 'error',
+          link: `/questions/${req.params.id}`,
+        });
+
         return res.status(400).json({
           success: false,
           message: 'Duplicate selected answers are not allowed',
@@ -616,12 +882,19 @@ exports.submitMcqAnswer = async (req, res) => {
       }
     }
 
-    // Allow only one answer per user
     const alreadyAnswered = question.mcqResponses.find(
       (r) => r.user.toString() === req.user._id.toString()
     );
 
     if (alreadyAnswered) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'You have already answered this question. Only one submission is allowed.',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'You have already answered this question. Only one submission is allowed.',
@@ -662,6 +935,34 @@ exports.submitMcqAnswer = async (req, res) => {
       $inc: { points },
     });
 
+    await createNotification({
+      userId: req.user._id,
+      title: isCorrect ? 'Correct Answer Submitted' : 'Answer Submitted Successfully',
+      message: isCorrect
+        ? `Correct! Your answer was submitted successfully. You earned ${points} points.`
+        : `Your answer was submitted successfully. You earned ${points} points.`,
+      type: isCorrect ? 'success' : 'answer',
+      link: `/questions/${req.params.id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: `You earned ${points} points for answering an MCQ question.`,
+      type: 'points',
+      link: `/questions/${req.params.id}`,
+    });
+
+    if (question.author && question.author._id.toString() !== req.user._id.toString()) {
+      await createNotification({
+        userId: question.author._id,
+        title: 'New MCQ Response Received',
+        message: `${req.user.name || 'A user'} submitted an answer to your question.`,
+        type: 'answer',
+        link: `/questions/${req.params.id}`,
+      });
+    }
+
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
       .populate('answers.author', 'name points badges faculty year role')
@@ -676,6 +977,14 @@ exports.submitMcqAnswer = async (req, res) => {
       question: updatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'MCQ Submission Failed',
+      message: err.message || 'Failed to submit MCQ answer',
+      type: 'error',
+      link: `/questions/${req.params.id}`,
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to submit MCQ answer',

@@ -1,6 +1,7 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import axios from 'axios';
 import {
   BookOpen, Search, MessageSquare, Upload, ShoppingCart,
   Shield, Trophy, Bell, Menu, X, LogOut, Home, BookMarked, Lock
@@ -11,6 +12,22 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const fetchUnread = async () => {
+      try {
+        const res = await axios.get('/api/notifications/unread-count');
+        setUnreadCount(res.data.count || 0);
+      } catch (err) {}
+    };
+
+    if (user) {
+      fetchUnread();
+      const interval = setInterval(fetchUnread, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
 
   const navLinks = [
     { to: '/',            label: 'Home',        icon: Home        },
@@ -91,7 +108,11 @@ export default function Layout() {
                 <Link to="/notifications" className="relative p-2 text-gray-300 hover:text-white hover:bg-gray-800 rounded-xl transition-all">
                   <Bell size={18} />
                   {/* Display notification count */}
-                  <span className="absolute top-1 right-1 w-2 h-2 bg-amber-400 rounded-full" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-0 right-0 w-4 h-4 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold shadow-sm">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
                 </Link>
 
                 {/* Profile avatar */}

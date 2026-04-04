@@ -152,7 +152,7 @@ export default function AskQuestionPage() {
         return;
       }
 
-      toast.success(res.data.message || 'Question posted! +5 points');
+      toast.success(res.data.message || 'Question posted successfully');
       navigate(`/questions/${res.data.question._id}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to post question');
@@ -167,7 +167,7 @@ export default function AskQuestionPage() {
     setLoading(true);
     try {
       const res = await axios.post('/api/questions/force', pendingForm);
-      toast.success(res.data.message || 'Question posted! +5 points');
+      toast.success(res.data.message || 'Question posted successfully');
       navigate(`/questions/${res.data.question._id}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to post question');

@@ -7,9 +7,23 @@ const notificationSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+    },
     message: {
       type: String,
       required: true,
+      trim: true,
+    },
+    type: {
+      type: String,
+      default: 'system',
+    },
+    link: {
+      type: String,
+      default: '',
     },
     read: {
       type: Boolean,

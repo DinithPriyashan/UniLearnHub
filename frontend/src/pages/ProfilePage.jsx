@@ -1,24 +1,37 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Download, ShoppingBag, Award } from 'lucide-react';
+import Confetti from 'react-confetti';
 
 const BADGE_ICON = { 'First Upload':'📁','Top Contributor':'🏆','Answer Expert':'💡','Helpful':'👍','Verified Uploader':'✅' };
 
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [history, setHistory]   = useState([]);
   const [editing, setEditing]   = useState(false);
   const [activeTab, setActiveTab] = useState('purchases');
   const [form, setForm] = useState({ name:user?.name||'', faculty:user?.faculty||'', year:user?.year||1 });
+  const [showConfetti, setShowConfetti] = useState(false);
 
   useEffect(() => {
     if (activeTab === 'purchases') {
       axios.get('/api/cart/history').then(res => setHistory(res.data.transactions)).catch(() => {});
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('celebrate') === 'true') {
+      setShowConfetti(true);
+      setTimeout(() => setShowConfetti(false), 5000);
+      navigate('/profile', { replace: true });
+    }
+  }, [location, navigate]);
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -35,6 +48,7 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      {showConfetti && <Confetti width={window.innerWidth} height={window.innerHeight} recycle={false} numberOfPieces={500} />}
 
       {/* Profile card */}
       <div className="card p-6 space-y-4">
