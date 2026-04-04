@@ -67,7 +67,9 @@ export default function AskQuestionPage() {
       if (cleanOptions.some((opt) => !opt)) {
         newErrors.mcqOptions = 'All 4 MCQ answers are required';
       } else {
-        const uniqueOptions = new Set(cleanOptions.map((opt) => opt.toLowerCase()));
+        const uniqueOptions = new Set(
+          cleanOptions.map((opt) => opt.toLowerCase())
+        );
         if (uniqueOptions.size !== 4) {
           newErrors.mcqOptions = 'All 4 MCQ answers must be different';
         }
@@ -189,7 +191,8 @@ export default function AskQuestionPage() {
         {similar.length > 0 && (
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-3">
             <p className="text-amber-700 font-medium flex items-center gap-2">
-              <AlertCircle size={16} /> Similar questions found. Check these first:
+              <AlertCircle size={16} /> Similar questions found. Check these
+              first:
             </p>
 
             {similar.map((q) => (
