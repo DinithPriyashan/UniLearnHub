@@ -40,7 +40,7 @@ const VALIDATION_RULES = {
     message: 'Price must be between 0 and 10,000 LKR'
   },
   file: {
-    maxSize: 50 * 1024 * 1024, // 50MB
+    maxSize: 50 * 1024 * 1024,
     allowedTypes: [
       'application/pdf',
       'application/msword',
@@ -241,7 +241,7 @@ function ValidatedInput({
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Hooks (keeping existing hooks)
+// Hooks
 // ═══════════════════════════════════════════════════════════════════════════
 
 function useMousePosition() {
@@ -262,7 +262,7 @@ function useMousePosition() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Animation Components (keeping existing components)
+// Animation Components
 // ═══════════════════════════════════════════════════════════════════════════
 
 function ScrollReveal({ children, className = '', delay = 0, direction = 'up' }) {
@@ -462,6 +462,77 @@ function StepIndicator({ currentStep, steps }) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// AI Tag Suggestions Component
+// ═══════════════════════════════════════════════════════════════════════════
+
+function AITagSuggestions({ 
+  suggestedTags = [], 
+  selectedTags = [], 
+  onAddTag, 
+  isLoading = false,
+  maxSuggestions = 8,
+  maxCount = 10
+}) {
+  if (suggestedTags.length === 0 && !isLoading) {
+    return null;
+  }
+
+  const availableSuggestions = suggestedTags
+    .filter(t => !selectedTags.includes(t))
+    .slice(0, Math.min(maxSuggestions, maxCount - selectedTags.length));
+
+  return (
+    <div className="p-5 bg-gradient-to-br from-violet-50/80 via-fuchsia-50/50 to-pink-50/30 border border-violet-200/60 rounded-2xl space-y-3 animate-slide-down">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          {isLoading ? (
+            <>
+              <Loader size={14} className="text-violet-500 animate-spin" />
+              <p className="text-sm font-bold text-violet-700">Generating AI suggestions...</p>
+            </>
+          ) : (
+            <>
+              <Zap size={14} className="text-amber-500" />
+              <p className="text-sm font-bold text-violet-700">AI Suggested Tags</p>
+              <span className="text-xs text-slate-400">({availableSuggestions.length})</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex gap-2">
+          {[1, 2, 3].map(i => (
+            <div
+              key={i}
+              className="h-8 rounded-lg bg-gradient-to-r from-violet-200 to-fuchsia-200 animate-pulse flex-1"
+              style={{ width: `${60 + Math.random() * 60}px` }}
+            />
+          ))}
+        </div>
+      ) : availableSuggestions.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {availableSuggestions.map(tag => (
+            <MagneticButton
+              key={tag}
+              type="button"
+              onClick={() => onAddTag(tag)}
+              className="group text-sm font-semibold px-4 py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 cursor-pointer transition-all duration-300 flex items-center gap-1.5 shadow-sm hover:shadow-md active:scale-95"
+              title={`Add "${tag}" tag`}
+            >
+              <span className="text-violet-400 group-hover:text-violet-600 transition-colors text-lg">+</span>
+              {tag}
+            </MagneticButton>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-slate-500 italic">No additional tags available</p>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Main Component
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -469,10 +540,12 @@ export default function UploadPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [suggestedTags, setSuggestedTags] = useState([]);
+  const [tagsLoading, setTagsLoading] = useState(false);
   const [file, setFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [newTag, setNewTag] = useState('');
   const fileInputRef = useRef(null);
+  const tagsDebounceRef = useRef(null);
 
   const [form, setForm] = useState({
     title: '',
@@ -487,11 +560,75 @@ export default function UploadPage() {
     tags: [],
   });
 
-  // Validation errors state
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
 
-  // Validate field
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Enhanced Tag Fetching - WORKS WITH FILE
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  const fetchTagsFromServer = useCallback(async (title, module, description, uploadedFile) => {
+    // Need at least title or module
+    if (!title.trim() && !module.trim()) {
+      setSuggestedTags([]);
+      return;
+    }
+
+    setTagsLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append('title', title.trim());
+      formData.append('module', module.trim());
+      formData.append('description', description.trim());
+      
+      // Include file if uploaded - for content analysis
+      if (uploadedFile) {
+        formData.append('file', uploadedFile);
+      }
+
+      const response = await axios.post(
+        '/api/resources/suggest-tags',
+        formData,
+        { 
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 30000 
+        }
+      );
+
+      const suggestions = Array.isArray(response.data.tags) ? response.data.tags : [];
+      setSuggestedTags(suggestions);
+      console.log('AI Suggested Tags:', suggestions);
+    } catch (error) {
+      console.error('Tag suggestion error:', error);
+      toast.error('Failed to generate tag suggestions');
+      setSuggestedTags([]);
+    } finally {
+      setTagsLoading(false);
+    }
+  }, []);
+
+  const debouncedFetchTags = useCallback((title, module, description, uploadedFile) => {
+    if (tagsDebounceRef.current) {
+      clearTimeout(tagsDebounceRef.current);
+    }
+
+    tagsDebounceRef.current = setTimeout(() => {
+      fetchTagsFromServer(title, module, description, uploadedFile);
+    }, 800);
+  }, [fetchTagsFromServer]);
+
+  useEffect(() => {
+    return () => {
+      if (tagsDebounceRef.current) {
+        clearTimeout(tagsDebounceRef.current);
+      }
+    };
+  }, []);
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Validation
+  // ═══════════════════════════════════════════════════════════════════════════
+
   const validateField = (name, value) => {
     let error = null;
     
@@ -519,30 +656,34 @@ export default function UploadPage() {
     return error;
   };
 
-  // Handle input change with validation
   const handleInputChange = (name, value) => {
     setForm(prev => ({ ...prev, [name]: value }));
     
-    // Real-time validation for touched fields
     if (touched[name]) {
       validateField(name, value);
     }
+
+    // Trigger tag suggestions whenever title, module, or description changes
+    if (name === 'title' || name === 'module' || name === 'description') {
+      debouncedFetchTags(
+        name === 'title' ? value : form.title,
+        name === 'module' ? value : form.module,
+        name === 'description' ? value : form.description,
+        file
+      );
+    }
   };
 
-  // Handle blur (mark as touched and validate)
   const handleBlur = (name) => {
     setTouched(prev => ({ ...prev, [name]: true }));
     validateField(name, form[name]);
   };
 
-  // Format module code as user types
   const handleModuleChange = (e) => {
     let value = e.target.value.toUpperCase();
     
-    // Remove invalid characters
     value = value.replace(/[^A-Z0-9]/g, '');
     
-    // Enforce format: XX0000
     if (value.length > 2) {
       const letters = value.slice(0, 2).replace(/[^A-Z]/g, '');
       const numbers = value.slice(2, 6).replace(/[^0-9]/g, '');
@@ -551,13 +692,11 @@ export default function UploadPage() {
       value = value.replace(/[^A-Z]/g, '');
     }
     
-    // Limit to 6 characters
     value = value.slice(0, 6);
     
     handleInputChange('module', value);
   };
 
-  // Get current step based on form completion
   const getStep = () => {
     if (!form.title || !form.type || errors.title) return 1;
     if (!form.faculty || !form.module || errors.module) return 2;
@@ -572,22 +711,6 @@ export default function UploadPage() {
     { label: 'Review', icon: CheckCircle },
   ];
 
-  // Fetch tag suggestions
-  const fetchTags = async () => {
-    if (!form.title && !form.module) return;
-    try {
-      const res = await axios.post('/api/resources/suggest-tags', {
-        title: form.title,
-        module: form.module,
-        description: form.description
-      });
-      setSuggestedTags(res.data.tags || []);
-    } catch (error) {
-      console.error('Tag suggestion error:', error);
-    }
-  };
-
-  // Add tag with validation
   const addTag = (tag) => {
     const normalizedTag = tag.toLowerCase().trim();
     
@@ -609,14 +732,14 @@ export default function UploadPage() {
     
     setForm(f => ({ ...f, tags: [...f.tags, normalizedTag] }));
     setNewTag('');
+    toast.success(`Tag "${normalizedTag}" added!`);
   };
 
-  // Remove tag
   const removeTag = (tag) => {
     setForm(f => ({ ...f, tags: f.tags.filter(t => t !== tag) }));
+    toast.success(`Tag "${tag}" removed`);
   };
 
-  // Handle custom tag input
   const handleAddCustomTag = (e) => {
     e.preventDefault();
     if (newTag.trim()) {
@@ -624,7 +747,6 @@ export default function UploadPage() {
     }
   };
 
-  // File handling
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -648,6 +770,9 @@ export default function UploadPage() {
       
       setFile(droppedFile);
       setErrors(prev => ({ ...prev, file: null }));
+      
+      // Trigger tag suggestions with file
+      debouncedFetchTags(form.title, form.module, form.description, droppedFile);
     }
   };
 
@@ -664,6 +789,10 @@ export default function UploadPage() {
     
     setFile(selectedFile);
     setErrors(prev => ({ ...prev, file: null }));
+    
+    // Trigger tag suggestions with file
+    debouncedFetchTags(form.title, form.module, form.description, selectedFile);
+    toast.success('File uploaded! Generating tag suggestions...');
   };
 
   const handleRemoveFile = (e) => {
@@ -671,13 +800,12 @@ export default function UploadPage() {
     e.stopPropagation();
     setFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+    setSuggestedTags([]);
   };
 
-  // Form validation
   const validateForm = () => {
     const newErrors = {};
     
-    // Validate all fields
     const titleError = validators.title(form.title);
     if (titleError) newErrors.title = titleError;
     
@@ -709,11 +837,9 @@ export default function UploadPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Submit handler
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Validate form
     if (!validateForm()) {
       toast.error('Please fix all validation errors');
       return;
@@ -724,7 +850,6 @@ export default function UploadPage() {
     try {
       const data = new FormData();
       
-      // Append form data
       data.append('title', form.title.trim());
       data.append('description', form.description.trim());
       data.append('type', form.type);
@@ -738,14 +863,11 @@ export default function UploadPage() {
         data.append('price', parseFloat(form.price));
       }
       
-      // Append file
       data.append('file', file);
       
-      // Append tags
       form.tags.forEach(tag => data.append('moduleTags', tag));
       
-      // Submit
-      await axios.post('/api/resources', data, {
+      const response = await axios.post('/api/resources', data, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
@@ -1123,10 +1245,7 @@ export default function UploadPage() {
                             required
                             value={form.module}
                             onChange={handleModuleChange}
-                            onBlur={() => {
-                              handleBlur('module');
-                              fetchTags();
-                            }}
+                            onBlur={() => handleBlur('module')}
                             maxLength={6}
                           />
                           {form.module && (
@@ -1200,41 +1319,25 @@ export default function UploadPage() {
                         </div>
                       )}
 
-                      {/* Suggested Tags */}
-                      {suggestedTags.length > 0 && (
-                        <div className="p-5 bg-gradient-to-br from-violet-50/80 via-fuchsia-50/50 to-pink-50/30 border border-violet-200/60 rounded-2xl space-y-3">
-                          <div className="flex items-center gap-2">
-                            <Zap size={14} className="text-amber-500" />
-                            <p className="text-sm font-bold text-violet-700">AI Suggested Tags</p>
-                            <span className="text-xs text-slate-400">(click to add)</span>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            {suggestedTags
-                              .filter(t => !form.tags.includes(t))
-                              .slice(0, VALIDATION_RULES.tags.maxCount - form.tags.length)
-                              .map(t => (
-                                <MagneticButton
-                                  key={t}
-                                  type="button"
-                                  onClick={() => addTag(t)}
-                                  className="group text-sm font-semibold px-4 py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 cursor-pointer transition-all duration-300 flex items-center gap-1.5 shadow-sm hover:shadow-md"
-                                >
-                                  <span className="text-violet-400 group-hover:text-violet-600 transition-colors text-lg">+</span>
-                                  {t}
-                                </MagneticButton>
-                              ))}
-                          </div>
-                        </div>
-                      )}
+                      {/* AI Tag Suggestions */}
+                      <AITagSuggestions
+                        suggestedTags={suggestedTags}
+                        selectedTags={form.tags}
+                        onAddTag={addTag}
+                        isLoading={tagsLoading}
+                        maxSuggestions={8}
+                        maxCount={VALIDATION_RULES.tags.maxCount}
+                      />
 
-                      {suggestedTags.length === 0 && (form.title || form.module) && (
+                      {/* Manual Suggestion Trigger */}
+                      {!tagsLoading && suggestedTags.length === 0 && (form.title || form.module) && (
                         <MagneticButton
                           type="button"
-                          onClick={fetchTags}
+                          onClick={() => fetchTagsFromServer(form.title, form.module, form.description, file)}
                           className="flex items-center gap-2 text-sm text-violet-600 hover:text-fuchsia-600 font-semibold transition-colors"
                         >
                           <Sparkles size={14} />
-                          Get AI tag suggestions
+                          Generate AI tag suggestions
                         </MagneticButton>
                       )}
                     </div>
@@ -1357,6 +1460,9 @@ export default function UploadPage() {
                             <p className="text-slate-400 text-sm mt-1">
                               {(file.size / 1024 / 1024).toFixed(2)} MB
                             </p>
+                            <p className="text-violet-600 text-xs font-semibold mt-2">
+                              ✓ Tag suggestions generated from your file
+                            </p>
                           </div>
                           <MagneticButton
                             type="button"
@@ -1380,6 +1486,9 @@ export default function UploadPage() {
                               Supports PDF, DOC, DOCX, PPT, PPTX, JPG, PNG
                             </p>
                             <p className="text-slate-300 text-sm mt-1">Maximum file size: 50MB</p>
+                            <p className="text-violet-600 text-xs font-semibold mt-3">
+                              💡 Upload to generate AI tag suggestions from your document
+                            </p>
                           </div>
                         </div>
                       )}
