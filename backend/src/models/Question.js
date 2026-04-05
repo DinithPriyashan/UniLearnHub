@@ -34,6 +34,24 @@ const mcqResponseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const reportSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    reason: { type: String, required: true, trim: true },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const moderationSchema = new mongoose.Schema(
+  {
+    moderatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    moderationReason: { type: String, trim: true, default: '' },
+    moderatedAt: { type: Date },
+  },
+  { _id: false }
+);
+
 const questionSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
@@ -62,11 +80,13 @@ const questionSchema = new mongoose.Schema(
     answers: { type: [answerSchema], default: [] },
     upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     views: { type: Number, default: 0 },
+    reports: { type: [reportSchema], default: [] },
     status: {
       type: String,
       enum: ['active', 'reported', 'resolved', 'deleted'],
       default: 'active',
     },
+    moderation: { type: moderationSchema, default: () => ({}) },
     isClosed: { type: Boolean, default: false },
     similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     moduleTags: [{ type: String }],

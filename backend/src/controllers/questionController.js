@@ -850,6 +850,22 @@ exports.reportQuestion = async (req, res) => {
       });
     }
 
+    const cleanReason = reason.trim();
+
+    if (cleanReason.length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Report reason must be at least 5 characters',
+      });
+    }
+
+    if (cleanReason.length > 300) {
+      return res.status(400).json({
+        success: false,
+        message: 'Report reason must be 300 characters or less',
+      });
+    }
+
     const question = await Question.findById(req.params.id);
 
     if (!question) {
@@ -859,6 +875,31 @@ exports.reportQuestion = async (req, res) => {
       });
     }
 
+    if (question.author.toString() === req.user._id.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot report your own question',
+      });
+    }
+
+    const reports = Array.isArray(question.reports) ? question.reports : [];
+
+    const alreadyReported = reports.some(
+      (report) => report.user.toString() === req.user._id.toString()
+    );
+
+    if (alreadyReported) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already reported this question',
+      });
+    }
+
+    question.reports = reports;
+    question.reports.push({
+      user: req.user._id,
+      reason: cleanReason,
+    });
     question.status = 'reported';
     await question.save();
 

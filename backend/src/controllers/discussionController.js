@@ -1,0 +1,126 @@
+const mongoose = require('mongoose');
+const Discussion = require('../models/Discussion');
+
+const isStudentOrAdmin = (user) => ['student', 'admin'].includes(user?.role);
+
+const fileUrlFromUpload = (file) => (file ? `/uploads/discussions/${file.filename}` : '');
+
+const ensureContentOrAttachment = (content, imageUrl, audioUrl, fieldName) => {
+  const cleanContent = String(content || '').trim();
+  if (!cleanContent && !imageUrl && !audioUrl) {
+    return `${fieldName} must include text, an image, or a voice note`;
+  }
+  return null;
+};
+
+exports.getDiscussions = async (req, res) => {
+  try {
+    const discussions = await Discussion.find()
+      .populate('author', 'name role faculty year points')
+      .populate('replies.author', 'name role faculty year points')
+      .sort({ updatedAt: -1, createdAt: -1 });
+
+    res.json({ success: true, discussions });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to load discussions' });
+  }
+};
+
+exports.createDiscussion = async (req, res) => {
+  try {
+    if (!isStudentOrAdmin(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only logged-in students and admins can access discussions' });
+    }
+
+    if (req.user.role !== 'student') {
+      return res.status(403).json({ success: false, message: 'Only students can start a new discussion' });
+    }
+
+    const { title = '', content = '' } = req.body;
+    const imageUrl = fileUrlFromUpload(req.files?.image?.[0]);
+    const audioUrl = fileUrlFromUpload(req.files?.audio?.[0]);
+    const cleanTitle = String(title || '').trim();
+    const cleanContent = String(content || '').trim();
+
+    if (cleanTitle.length < 5) {
+      return res.status(400).json({ success: false, message: 'Title must be at least 5 characters' });
+    }
+
+    if (cleanTitle.length > 140) {
+      return res.status(400).json({ success: false, message: 'Title must be 140 characters or less' });
+    }
+
+    const contentError = ensureContentOrAttachment(cleanContent, imageUrl, audioUrl, 'Discussion');
+    if (contentError) {
+      return res.status(400).json({ success: false, message: contentError });
+    }
+
+    const discussion = await Discussion.create({
+      title: cleanTitle,
+      content: cleanContent,
+      imageUrl,
+      audioUrl,
+      author: req.user._id,
+    });
+
+    const populatedDiscussion = await Discussion.findById(discussion._id)
+      .populate('author', 'name role faculty year points')
+      .populate('replies.author', 'name role faculty year points');
+
+    res.status(201).json({
+      success: true,
+      message: 'Discussion created successfully',
+      discussion: populatedDiscussion,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to create discussion' });
+  }
+};
+
+exports.replyToDiscussion = async (req, res) => {
+  try {
+    if (!isStudentOrAdmin(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only logged-in students and admins can reply here' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid discussion ID' });
+    }
+
+    const discussion = await Discussion.findById(req.params.id);
+    if (!discussion) {
+      return res.status(404).json({ success: false, message: 'Discussion not found' });
+    }
+
+    const { content = '' } = req.body;
+    const imageUrl = fileUrlFromUpload(req.files?.image?.[0]);
+    const audioUrl = fileUrlFromUpload(req.files?.audio?.[0]);
+    const cleanContent = String(content || '').trim();
+
+    const contentError = ensureContentOrAttachment(cleanContent, imageUrl, audioUrl, 'Reply');
+    if (contentError) {
+      return res.status(400).json({ success: false, message: contentError });
+    }
+
+    discussion.replies.push({
+      content: cleanContent,
+      imageUrl,
+      audioUrl,
+      author: req.user._id,
+    });
+
+    await discussion.save();
+
+    const updatedDiscussion = await Discussion.findById(req.params.id)
+      .populate('author', 'name role faculty year points')
+      .populate('replies.author', 'name role faculty year points');
+
+    res.json({
+      success: true,
+      message: 'Reply added successfully',
+      discussion: updatedDiscussion,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to add reply' });
+  }
+};

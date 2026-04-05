@@ -9,6 +9,7 @@ import ResourceDetailPage from './pages/ResourceDetailPage';
 import UploadPage from './pages/UploadPage';
 import QuestionsPage from './pages/QuestionsPage';
 import QuestionDetailPage from './pages/QuestionDetailPage';
+import DiscussionsPage from './pages/DiscussionsPage';
 import AskQuestionPage from './pages/AskQuestionPage';
 import SearchPage from './pages/SearchPage';
 import CartPage from './pages/CartPage';
@@ -40,6 +41,7 @@ function AppRoutes() {
         <Route path="resources/:id" element={<ResourceDetailPage />} />
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="questions/:id" element={<QuestionDetailPage />} />
+        <Route path="discussions" element={<ProtectedRoute><DiscussionsPage /></ProtectedRoute>} />
         <Route path="search" element={<SearchPage />} />
         <Route path="leaderboard" element={<LeaderboardPage />} />
         <Route path="upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
