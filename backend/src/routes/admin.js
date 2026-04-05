@@ -135,7 +135,14 @@ router.delete('/resources/:id', async (req, res) => {
 // ─── Questions ────────────────────────────────────────────────────────────────
 router.get('/questions/reported', async (req, res) => {
   try {
-    const questions = await Question.find({ 'reports.0': { $exists: true } }).populate('author', 'name email');
+    const questions = await Question.find({
+      $or: [
+        { 'reports.0': { $exists: true } },
+        { status: 'reported' },
+      ],
+    })
+      .populate('author', 'name email')
+      .sort({ updatedAt: -1, createdAt: -1 });
     res.json({ success: true, questions });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });

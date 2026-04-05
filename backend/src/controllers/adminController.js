@@ -169,8 +169,14 @@ exports.deleteResource = async (req, res) => {
 // @access  Admin
 exports.getReportedQuestions = async (req, res) => {
   try {
-    const questions = await Question.find({ 'reports.0': { $exists: true } })
-      .populate('author', 'name email');
+    const questions = await Question.find({
+      $or: [
+        { 'reports.0': { $exists: true } },
+        { status: 'reported' },
+      ],
+    })
+      .populate('author', 'name email')
+      .sort({ updatedAt: -1, createdAt: -1 });
 
     res.json({ success: true, questions });
   } catch (err) {

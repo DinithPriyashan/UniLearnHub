@@ -189,7 +189,11 @@ export default function AdminPage() {
     } else if (tab === 'questions') {
       axios.get('/api/admin/questions/reported')
         .then(res => setReportedQuestions(res.data.questions))
-        .catch(() => {})
+        .catch((error) => {
+          console.error(error);
+          setReportedQuestions([]);
+          toast.error(error?.response?.data?.message || 'Failed to load reported questions');
+        })
         .finally(() => setLoading(false));
     } else if (tab === 'users') {
       axios.get('/api/admin/users')
@@ -891,7 +895,7 @@ export default function AdminPage() {
                                 <CheckCircle size={14} /> Keep
                               </button>
                               <button
-                                onClick={() => moderateQuestion(q._id, 'removed')}
+                                onClick={() => moderateQuestion(q._id, 'deleted')}
                                 className="flex items-center gap-1.5 px-4 py-2.5
                                   rounded-xl bg-white border-2 border-rose-200
                                   text-rose-600 text-xs font-semibold hover:bg-rose-50

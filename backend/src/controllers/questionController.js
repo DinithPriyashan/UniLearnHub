@@ -859,6 +859,24 @@ exports.reportQuestion = async (req, res) => {
       });
     }
 
+    const reports = Array.isArray(question.reports) ? question.reports : [];
+
+    const alreadyReported = reports.some(
+      (report) => report.user.toString() === req.user._id.toString()
+    );
+
+    if (alreadyReported) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already reported this question',
+      });
+    }
+
+    question.reports = reports;
+    question.reports.push({
+      user: req.user._id,
+      reason: reason.trim(),
+    });
     question.status = 'reported';
     await question.save();
 
