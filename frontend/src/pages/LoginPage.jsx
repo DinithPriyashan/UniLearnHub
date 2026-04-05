@@ -377,58 +377,10 @@ export default function LoginPage() {
                       <div className="absolute inset-0 flex items-center">
                         <div className="w-full border-t border-green-100" />
                       </div>
-                      <div className="relative flex justify-center">
-                        <span className="bg-white px-3 text-[10px] text-green-500
-                          font-semibold uppercase tracking-widest">
-                          Demo Accounts
-                        </span>
-                      </div>
+                      
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      {[
-                        {
-                          label: 'Alice',
-                          role: 'Year 3 · Computing',
-                          email: 'alice@student.com',
-                          pw: 'pass1234',
-                          gradient: 'from-teal-400 to-emerald-500',
-                        },
-                        {
-                          label: 'Bob',
-                          role: 'Year 2 · Engineering',
-                          email: 'bob@student.com',
-                          pw: 'pass1234',
-                          gradient: 'from-cyan-400 to-teal-500',
-                        },
-                      ].map(({ label, role, email, pw, gradient }) => (
-                        <button
-                          key={label}
-                          type="button"
-                          onClick={() => setForm({ email, password: pw })}
-                          className="group p-4 rounded-xl bg-white border-2 border-green-100
-                            text-left hover:border-teal-300 hover:bg-teal-50/30
-                            hover:-translate-y-0.5 hover:shadow-md
-                            transition-all duration-300"
-                        >
-                          <div className="flex items-center gap-2.5 mb-2">
-                            <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${gradient}
-                              flex items-center justify-center text-white text-xs font-bold
-                              shadow-sm`}>
-                              {label[0]}
-                            </div>
-                            <div>
-                              <p className="text-green-900 text-sm font-bold">{label}</p>
-                              <p className="text-green-500 text-[10px]">{role}</p>
-                            </div>
-                          </div>
-                          <p className="text-green-400 text-[10px] font-mono truncate
-                            group-hover:text-teal-500 transition-colors">
-                            {email}
-                          </p>
-                        </button>
-                      ))}
-                    </div>
+                   
                   </div>
                 </div>
               </FadeIn>

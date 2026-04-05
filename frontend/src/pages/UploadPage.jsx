@@ -4,18 +4,62 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import {
   Upload, Tag, X, FileText, Sparkles, ArrowRight,
-  CheckCircle, GraduationCap,
-  ChevronDown, Lock, Zap, File, Image,
-  Star, Shield, Info, Loader, Crown, Rocket,
-  BookOpen, Heart, Award, TrendingUp
+  CheckCircle, GraduationCap, ChevronDown, Lock, Zap, File, Image,
+  Star, Shield, Info, Loader, Crown, Rocket, BookOpen, Heart, Award, 
+  TrendingUp, AlertCircle, Check
 } from 'lucide-react';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// Constants & Validation Rules
+// ═══════════════════════════════════════════════════════════════════════════
 
 const faculties = [
   'Computing', 'Engineering', 'Science', 'Business',
   'Medicine', 'Law', 'Arts & Humanities', 'Education'
 ];
+
+const VALIDATION_RULES = {
+  title: {
+    minLength: 10,
+    maxLength: 200,
+    pattern: /^[a-zA-Z0-9\s\-_()&.]+$/,
+    message: 'Title must be 10-200 characters and contain only letters, numbers, and basic symbols'
+  },
+  description: {
+    maxLength: 1000,
+    message: 'Description must not exceed 1000 characters'
+  },
+  module: {
+    pattern: /^[A-Z]{2}\d{4}$/,
+    message: 'Module code must be 2 uppercase letters followed by 4 digits (e.g., CS3012)',
+    format: 'XX0000'
+  },
+  price: {
+    min: 0,
+    max: 10000,
+    message: 'Price must be between 0 and 10,000 LKR'
+  },
+  file: {
+    maxSize: 50 * 1024 * 1024, // 50MB
+    allowedTypes: [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'image/jpeg',
+      'image/png'
+    ],
+    allowedExtensions: ['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png']
+  },
+  tags: {
+    maxCount: 10,
+    minLength: 2,
+    maxLength: 30,
+    pattern: /^[a-z0-9-]+$/,
+    message: 'Tags must be lowercase, alphanumeric with hyphens only'
+  }
+};
 
 const FILE_ICONS = {
   'application/pdf': { icon: FileText, color: 'text-rose-500', bg: 'bg-rose-50', gradient: 'from-rose-500 to-pink-600' },
@@ -31,10 +75,174 @@ const TYPE_OPTIONS = [
   { value: 'lecture_note', label: 'Lecture Note', icon: '📝', desc: 'Class notes & summaries', gradient: 'from-violet-500 to-purple-600', bg: 'bg-violet-50', border: 'border-violet-200', ring: 'ring-violet-400', shadow: 'shadow-violet-500/20' },
   { value: 'past_paper', label: 'Past Paper', icon: '📄', desc: 'Previous exam papers', gradient: 'from-fuchsia-500 to-pink-600', bg: 'bg-fuchsia-50', border: 'border-fuchsia-200', ring: 'ring-fuchsia-400', shadow: 'shadow-fuchsia-500/20' },
   { value: 'slide', label: 'Slide', icon: '🖥️', desc: 'Presentation slides', gradient: 'from-pink-500 to-rose-600', bg: 'bg-pink-50', border: 'border-pink-200', ring: 'ring-pink-400', shadow: 'shadow-pink-500/20' },
+  { value: 'assignment', label: 'Assignment', icon: '📋', desc: 'Homework & assignments', gradient: 'from-indigo-500 to-purple-600', bg: 'bg-indigo-50', border: 'border-indigo-200', ring: 'ring-indigo-400', shadow: 'shadow-indigo-500/20' },
+  { value: 'solution', label: 'Solution', icon: '✅', desc: 'Answer keys & solutions', gradient: 'from-emerald-500 to-teal-600', bg: 'bg-emerald-50', border: 'border-emerald-200', ring: 'ring-emerald-400', shadow: 'shadow-emerald-500/20' },
   { value: 'other', label: 'Other', icon: '📎', desc: 'Other study materials', gradient: 'from-purple-500 to-indigo-600', bg: 'bg-purple-50', border: 'border-purple-200', ring: 'ring-purple-400', shadow: 'shadow-purple-500/20' },
 ];
 
-// ─── Hooks ────────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// Validation Functions
+// ═══════════════════════════════════════════════════════════════════════════
+
+const validators = {
+  title: (value) => {
+    if (!value || value.trim().length < VALIDATION_RULES.title.minLength) {
+      return `Title must be at least ${VALIDATION_RULES.title.minLength} characters`;
+    }
+    if (value.length > VALIDATION_RULES.title.maxLength) {
+      return `Title must not exceed ${VALIDATION_RULES.title.maxLength} characters`;
+    }
+    if (!VALIDATION_RULES.title.pattern.test(value)) {
+      return VALIDATION_RULES.title.message;
+    }
+    return null;
+  },
+
+  description: (value) => {
+    if (value && value.length > VALIDATION_RULES.description.maxLength) {
+      return VALIDATION_RULES.description.message;
+    }
+    return null;
+  },
+
+  module: (value) => {
+    if (!value) return 'Module code is required';
+    
+    const upperValue = value.toUpperCase();
+    if (!VALIDATION_RULES.module.pattern.test(upperValue)) {
+      return VALIDATION_RULES.module.message;
+    }
+    return null;
+  },
+
+  faculty: (value) => {
+    if (!value) return 'Please select a faculty';
+    return null;
+  },
+
+  price: (value, isPremium) => {
+    if (!isPremium) return null;
+    
+    const numValue = parseFloat(value);
+    if (isNaN(numValue) || numValue < VALIDATION_RULES.price.min) {
+      return 'Price must be a valid number greater than 0';
+    }
+    if (numValue > VALIDATION_RULES.price.max) {
+      return `Price must not exceed ${VALIDATION_RULES.price.max} LKR`;
+    }
+    return null;
+  },
+
+  file: (file) => {
+    if (!file) return 'Please select a file to upload';
+    
+    if (file.size > VALIDATION_RULES.file.maxSize) {
+      return `File size must not exceed ${VALIDATION_RULES.file.maxSize / 1024 / 1024}MB`;
+    }
+    
+    if (!VALIDATION_RULES.file.allowedTypes.includes(file.type)) {
+      return 'File type not supported. Please upload PDF, DOC, DOCX, PPT, PPTX, JPG, or PNG';
+    }
+    
+    return null;
+  },
+
+  tag: (tag) => {
+    if (tag.length < VALIDATION_RULES.tags.minLength) {
+      return `Tag must be at least ${VALIDATION_RULES.tags.minLength} characters`;
+    }
+    if (tag.length > VALIDATION_RULES.tags.maxLength) {
+      return `Tag must not exceed ${VALIDATION_RULES.tags.maxLength} characters`;
+    }
+    if (!VALIDATION_RULES.tags.pattern.test(tag)) {
+      return VALIDATION_RULES.tags.message;
+    }
+    return null;
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Validation Error Display Component
+// ═══════════════════════════════════════════════════════════════════════════
+
+function ValidationError({ message }) {
+  if (!message) return null;
+  
+  return (
+    <div className="flex items-start gap-2 mt-2 text-rose-600 text-sm animate-slide-down">
+      <AlertCircle size={14} className="mt-0.5 shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+function ValidationSuccess({ message }) {
+  if (!message) return null;
+  
+  return (
+    <div className="flex items-start gap-2 mt-2 text-emerald-600 text-sm animate-slide-down">
+      <Check size={14} className="mt-0.5 shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Input Components with Validation
+// ═══════════════════════════════════════════════════════════════════════════
+
+function ValidatedInput({ 
+  label, 
+  value, 
+  onChange, 
+  onBlur,
+  error, 
+  success,
+  required, 
+  placeholder, 
+  maxLength,
+  showCounter = false,
+  ...props 
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center justify-between text-slate-700 text-sm font-bold">
+        <span className="flex items-center gap-2">
+          {label}
+          {required && <span className="text-pink-500">*</span>}
+        </span>
+        {showCounter && maxLength && (
+          <span className={`text-xs font-normal ${
+            value.length > maxLength * 0.9 ? 'text-rose-500' : 'text-slate-400'
+          }`}>
+            {value.length}/{maxLength}
+          </span>
+        )}
+      </label>
+      <input
+        className={`w-full py-3.5 px-5 text-sm rounded-2xl border-2 bg-white text-slate-800 placeholder-slate-400 transition-all duration-300 ${
+          error
+            ? 'border-rose-300 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
+            : success
+            ? 'border-emerald-300 focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10'
+            : 'border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10'
+        } focus:outline-none`}
+        value={value}
+        onChange={onChange}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        {...props}
+      />
+      {error && <ValidationError message={error} />}
+      {success && !error && <ValidationSuccess message={success} />}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Hooks (keeping existing hooks)
+// ═══════════════════════════════════════════════════════════════════════════
 
 function useMousePosition() {
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -53,7 +261,9 @@ function useMousePosition() {
   return position;
 }
 
-// ─── Animation Components ─────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// Animation Components (keeping existing components)
+// ═══════════════════════════════════════════════════════════════════════════
 
 function ScrollReveal({ children, className = '', delay = 0, direction = 'up' }) {
   const ref = useRef(null);
@@ -218,8 +428,6 @@ function Float3D({ children, className = '', delay = 0, duration = 6 }) {
   );
 }
 
-// ─── Progress Steps ───────────────────────────────────────────────────────────
-
 function StepIndicator({ currentStep, steps }) {
   return (
     <div className="flex items-center justify-between relative">
@@ -253,7 +461,9 @@ function StepIndicator({ currentStep, steps }) {
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// Main Component
+// ═══════════════════════════════════════════════════════════════════════════
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -261,16 +471,96 @@ export default function UploadPage() {
   const [suggestedTags, setSuggestedTags] = useState([]);
   const [file, setFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
+  const [newTag, setNewTag] = useState('');
   const fileInputRef = useRef(null);
 
   const [form, setForm] = useState({
-    title: '', description: '', type: 'lecture_note', faculty: '', year: '1',
-    semester: '1', module: '', isPremium: false, price: '', tags: [],
+    title: '',
+    description: '',
+    type: 'lecture_note',
+    faculty: '',
+    year: '1',
+    semester: '1',
+    module: '',
+    isPremium: false,
+    price: '',
+    tags: [],
   });
 
+  // Validation errors state
+  const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
+
+  // Validate field
+  const validateField = (name, value) => {
+    let error = null;
+    
+    switch (name) {
+      case 'title':
+        error = validators.title(value);
+        break;
+      case 'description':
+        error = validators.description(value);
+        break;
+      case 'module':
+        error = validators.module(value);
+        break;
+      case 'faculty':
+        error = validators.faculty(value);
+        break;
+      case 'price':
+        error = validators.price(value, form.isPremium);
+        break;
+      default:
+        break;
+    }
+    
+    setErrors(prev => ({ ...prev, [name]: error }));
+    return error;
+  };
+
+  // Handle input change with validation
+  const handleInputChange = (name, value) => {
+    setForm(prev => ({ ...prev, [name]: value }));
+    
+    // Real-time validation for touched fields
+    if (touched[name]) {
+      validateField(name, value);
+    }
+  };
+
+  // Handle blur (mark as touched and validate)
+  const handleBlur = (name) => {
+    setTouched(prev => ({ ...prev, [name]: true }));
+    validateField(name, form[name]);
+  };
+
+  // Format module code as user types
+  const handleModuleChange = (e) => {
+    let value = e.target.value.toUpperCase();
+    
+    // Remove invalid characters
+    value = value.replace(/[^A-Z0-9]/g, '');
+    
+    // Enforce format: XX0000
+    if (value.length > 2) {
+      const letters = value.slice(0, 2).replace(/[^A-Z]/g, '');
+      const numbers = value.slice(2, 6).replace(/[^0-9]/g, '');
+      value = letters + numbers;
+    } else {
+      value = value.replace(/[^A-Z]/g, '');
+    }
+    
+    // Limit to 6 characters
+    value = value.slice(0, 6);
+    
+    handleInputChange('module', value);
+  };
+
+  // Get current step based on form completion
   const getStep = () => {
-    if (!form.title || !form.type) return 1;
-    if (!form.faculty || !form.module) return 2;
+    if (!form.title || !form.type || errors.title) return 1;
+    if (!form.faculty || !form.module || errors.module) return 2;
     if (!file) return 3;
     return 4;
   };
@@ -282,28 +572,59 @@ export default function UploadPage() {
     { label: 'Review', icon: CheckCircle },
   ];
 
+  // Fetch tag suggestions
   const fetchTags = async () => {
     if (!form.title && !form.module) return;
     try {
       const res = await axios.post('/api/resources/suggest-tags', {
-        title: form.title, module: form.module, description: form.description
+        title: form.title,
+        module: form.module,
+        description: form.description
       });
       setSuggestedTags(res.data.tags || []);
-    } catch {
-      // Silently fail - tags are optional
+    } catch (error) {
+      console.error('Tag suggestion error:', error);
     }
   };
 
+  // Add tag with validation
   const addTag = (tag) => {
-    if (!form.tags.includes(tag)) {
-      setForm(f => ({ ...f, tags: [...f.tags, tag] }));
+    const normalizedTag = tag.toLowerCase().trim();
+    
+    if (form.tags.length >= VALIDATION_RULES.tags.maxCount) {
+      toast.error(`Maximum ${VALIDATION_RULES.tags.maxCount} tags allowed`);
+      return;
     }
+    
+    if (form.tags.includes(normalizedTag)) {
+      toast.error('Tag already added');
+      return;
+    }
+    
+    const error = validators.tag(normalizedTag);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    
+    setForm(f => ({ ...f, tags: [...f.tags, normalizedTag] }));
+    setNewTag('');
   };
 
+  // Remove tag
   const removeTag = (tag) => {
     setForm(f => ({ ...f, tags: f.tags.filter(t => t !== tag) }));
   };
 
+  // Handle custom tag input
+  const handleAddCustomTag = (e) => {
+    e.preventDefault();
+    if (newTag.trim()) {
+      addTag(newTag);
+    }
+  };
+
+  // File handling
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -315,7 +636,34 @@ export default function UploadPage() {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    if (e.dataTransfer.files?.[0]) setFile(e.dataTransfer.files[0]);
+    
+    if (e.dataTransfer.files?.[0]) {
+      const droppedFile = e.dataTransfer.files[0];
+      const error = validators.file(droppedFile);
+      
+      if (error) {
+        toast.error(error);
+        return;
+      }
+      
+      setFile(droppedFile);
+      setErrors(prev => ({ ...prev, file: null }));
+    }
+  };
+
+  const handleFileSelect = (e) => {
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
+    
+    const error = validators.file(selectedFile);
+    if (error) {
+      toast.error(error);
+      setErrors(prev => ({ ...prev, file: error }));
+      return;
+    }
+    
+    setFile(selectedFile);
+    setErrors(prev => ({ ...prev, file: null }));
   };
 
   const handleRemoveFile = (e) => {
@@ -325,25 +673,87 @@ export default function UploadPage() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  // Form validation
+  const validateForm = () => {
+    const newErrors = {};
+    
+    // Validate all fields
+    const titleError = validators.title(form.title);
+    if (titleError) newErrors.title = titleError;
+    
+    const descError = validators.description(form.description);
+    if (descError) newErrors.description = descError;
+    
+    const moduleError = validators.module(form.module);
+    if (moduleError) newErrors.module = moduleError;
+    
+    const facultyError = validators.faculty(form.faculty);
+    if (facultyError) newErrors.faculty = facultyError;
+    
+    const priceError = validators.price(form.price, form.isPremium);
+    if (priceError) newErrors.price = priceError;
+    
+    const fileError = validators.file(file);
+    if (fileError) newErrors.file = fileError;
+    
+    setErrors(newErrors);
+    setTouched({
+      title: true,
+      description: true,
+      module: true,
+      faculty: true,
+      price: true,
+      file: true,
+    });
+    
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Submit handler
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!file) { toast.error('Please select a file'); return; }
+    
+    // Validate form
+    if (!validateForm()) {
+      toast.error('Please fix all validation errors');
+      return;
+    }
+    
     setLoading(true);
+    
     try {
       const data = new FormData();
-      Object.entries(form).forEach(([k, v]) => {
-        if (k !== 'tags' && k !== 'isPremium') data.append(k, v);
-      });
+      
+      // Append form data
+      data.append('title', form.title.trim());
+      data.append('description', form.description.trim());
+      data.append('type', form.type);
+      data.append('faculty', form.faculty);
+      data.append('year', form.year);
+      data.append('semester', form.semester);
+      data.append('module', form.module.toUpperCase());
       data.append('isPremium', form.isPremium);
+      
+      if (form.isPremium && form.price) {
+        data.append('price', parseFloat(form.price));
+      }
+      
+      // Append file
       data.append('file', file);
-      form.tags.forEach(t => data.append('moduleTags', t));
+      
+      // Append tags
+      form.tags.forEach(tag => data.append('moduleTags', tag));
+      
+      // Submit
       await axios.post('/api/resources', data, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast.success('Resource uploaded! Pending admin approval.');
+      
+      toast.success('Resource uploaded successfully! Pending admin approval.');
       navigate('/resources');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Upload failed');
+      console.error('Upload error:', err);
+      toast.error(err.response?.data?.message || 'Upload failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -418,17 +828,15 @@ export default function UploadPage() {
       `}</style>
 
       <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
-        {/* ── Hero Header ── */}
+        {/* Hero Header */}
         <div className="relative overflow-hidden">
           <GradientOrbs />
           
-          {/* Grid pattern */}
           <div className="absolute inset-0 -z-10" style={{
             backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(139,92,246,0.06) 1px, transparent 0)',
             backgroundSize: '32px 32px',
           }} />
 
-          {/* Floating elements */}
           <Float3D className="absolute top-16 right-[8%] hidden lg:block" delay={0} duration={7}>
             <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-violet-500/10 border border-violet-100 px-5 py-3 flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
@@ -493,7 +901,6 @@ export default function UploadPage() {
                   </span>
                 </p>
 
-                {/* Benefits */}
                 <div className="flex items-center justify-center gap-6 pt-4">
                   {benefits.map((b, i) => (
                     <div key={i} className="flex items-center gap-2 text-sm">
@@ -509,7 +916,7 @@ export default function UploadPage() {
           </div>
         </div>
 
-        {/* ── Main Form ── */}
+        {/* Main Form */}
         <div className="max-w-3xl mx-auto px-4 sm:px-6 -mt-4 pb-20">
           {/* Progress Steps */}
           <ScrollReveal delay={100}>
@@ -521,7 +928,7 @@ export default function UploadPage() {
           </ScrollReveal>
 
           <form onSubmit={handleSubmit} className="space-y-8">
-            {/* ── Section 1: Basic Details ── */}
+            {/* Section 1: Basic Details */}
             <ScrollReveal delay={150}>
               <TiltCard intensity={4}>
                 <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-xl shadow-violet-500/5 overflow-hidden">
@@ -539,52 +946,72 @@ export default function UploadPage() {
 
                   <div className="p-8 space-y-6">
                     {/* Title */}
-                    <div className="space-y-2">
-                      <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
-                        Title <span className="text-pink-500">*</span>
-                      </label>
-                      <input
-                        className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
-                        placeholder="e.g. CS3012 Algorithm Design Past Paper 2023"
-                        required
-                        value={form.title}
-                        onChange={e => setForm({ ...form, title: e.target.value })}
-                        onBlur={fetchTags}
-                      />
-                    </div>
+                    <ValidatedInput
+                      label="Title"
+                      value={form.title}
+                      onChange={(e) => handleInputChange('title', e.target.value)}
+                      onBlur={() => handleBlur('title')}
+                      error={touched.title ? errors.title : null}
+                      success={touched.title && !errors.title && form.title ? 'Looks good!' : null}
+                      required
+                      placeholder="e.g. CS3012 Algorithm Design Past Paper 2023"
+                      maxLength={VALIDATION_RULES.title.maxLength}
+                      showCounter
+                    />
 
                     {/* Description */}
                     <div className="space-y-2">
-                      <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
-                        Description
-                        <span className="text-slate-400 text-xs font-normal">(optional)</span>
+                      <label className="flex items-center justify-between text-slate-700 text-sm font-bold">
+                        <span className="flex items-center gap-2">
+                          Description
+                          <span className="text-slate-400 text-xs font-normal">(optional)</span>
+                        </span>
+                        <span className={`text-xs font-normal ${
+                          form.description.length > VALIDATION_RULES.description.maxLength * 0.9 
+                            ? 'text-rose-500' 
+                            : 'text-slate-400'
+                        }`}>
+                          {form.description.length}/{VALIDATION_RULES.description.maxLength}
+                        </span>
                       </label>
                       <textarea
-                        className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 h-32 resize-none focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
+                        className={`w-full py-3.5 px-5 text-sm rounded-2xl border-2 bg-white text-slate-800 placeholder-slate-400 h-32 resize-none transition-all duration-300 ${
+                          touched.description && errors.description
+                            ? 'border-rose-300 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
+                            : 'border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10'
+                        } focus:outline-none`}
                         placeholder="Brief description of the resource content..."
                         value={form.description}
-                        onChange={e => setForm({ ...form, description: e.target.value })}
+                        onChange={(e) => handleInputChange('description', e.target.value)}
+                        onBlur={() => handleBlur('description')}
+                        maxLength={VALIDATION_RULES.description.maxLength}
                       />
+                      {touched.description && errors.description && (
+                        <ValidationError message={errors.description} />
+                      )}
                     </div>
 
-                    {/* Type Selection Cards */}
+                    {/* Type Selection */}
                     <div className="space-y-3">
                       <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
                         Resource Type <span className="text-pink-500">*</span>
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {TYPE_OPTIONS.map(opt => (
                           <MagneticButton
                             key={opt.value}
                             type="button"
-                            onClick={() => setForm({ ...form, type: opt.value })}
-                            className={`relative p-5 rounded-2xl border-2 text-center transition-all duration-300 ${form.type === opt.value
-                              ? `${opt.border} ${opt.bg} ring-2 ${opt.ring}/30 shadow-lg ${opt.shadow}`
-                              : 'border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/30 hover:shadow-md'
+                            onClick={() => handleInputChange('type', opt.value)}
+                            className={`relative p-5 rounded-2xl border-2 text-center transition-all duration-300 ${
+                              form.type === opt.value
+                                ? `${opt.border} ${opt.bg} ring-2 ${opt.ring}/30 shadow-lg ${opt.shadow}`
+                                : 'border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/30 hover:shadow-md'
                             }`}
                           >
                             <span className="text-3xl block mb-2">{opt.icon}</span>
-                            <span className={`text-sm font-bold block ${form.type === opt.value ? 'text-slate-800' : 'text-slate-600'}`}>
+                            <span className={`text-sm font-bold block ${
+                              form.type === opt.value ? 'text-slate-800' : 'text-slate-600'
+                            }`}>
                               {opt.label}
                             </span>
                             <span className="text-[10px] text-slate-400 mt-1 block">{opt.desc}</span>
@@ -604,7 +1031,7 @@ export default function UploadPage() {
               </TiltCard>
             </ScrollReveal>
 
-            {/* ── Section 2: Module Info ── */}
+            {/* Section 2: Module Info */}
             <ScrollReveal delay={200}>
               <TiltCard intensity={4}>
                 <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-xl shadow-fuchsia-500/5 overflow-hidden">
@@ -628,9 +1055,14 @@ export default function UploadPage() {
                       </label>
                       <div className="relative">
                         <select
-                          className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 appearance-none cursor-pointer"
+                          className={`w-full py-3.5 px-5 text-sm rounded-2xl border-2 bg-white text-slate-800 transition-all duration-300 appearance-none cursor-pointer ${
+                            touched.faculty && errors.faculty
+                              ? 'border-rose-300 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
+                              : 'border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10'
+                          } focus:outline-none`}
                           value={form.faculty}
-                          onChange={e => setForm({ ...form, faculty: e.target.value })}
+                          onChange={(e) => handleInputChange('faculty', e.target.value)}
+                          onBlur={() => handleBlur('faculty')}
                           required
                         >
                           <option value="">Select Faculty</option>
@@ -638,6 +1070,9 @@ export default function UploadPage() {
                         </select>
                         <ChevronDown size={18} className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       </div>
+                      {touched.faculty && errors.faculty && (
+                        <ValidationError message={errors.faculty} />
+                      )}
                     </div>
 
                     {/* Year, Semester, Module */}
@@ -648,7 +1083,7 @@ export default function UploadPage() {
                           <select
                             className="w-full py-3.5 px-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 appearance-none cursor-pointer"
                             value={form.year}
-                            onChange={e => setForm({ ...form, year: e.target.value })}
+                            onChange={(e) => handleInputChange('year', e.target.value)}
                           >
                             {[1, 2, 3, 4, 5].map(y => <option key={y} value={y}>Year {y}</option>)}
                           </select>
@@ -662,7 +1097,7 @@ export default function UploadPage() {
                           <select
                             className="w-full py-3.5 px-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 appearance-none cursor-pointer"
                             value={form.semester}
-                            onChange={e => setForm({ ...form, semester: e.target.value })}
+                            onChange={(e) => handleInputChange('semester', e.target.value)}
                           >
                             <option value="1">Sem 1</option>
                             <option value="2">Sem 2</option>
@@ -675,14 +1110,44 @@ export default function UploadPage() {
                         <label className="flex items-center gap-1 text-slate-700 text-sm font-bold">
                           Module <span className="text-pink-500">*</span>
                         </label>
-                        <input
-                          className="w-full py-3.5 px-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
-                          placeholder="CS3012"
-                          required
-                          value={form.module}
-                          onChange={e => setForm({ ...form, module: e.target.value })}
-                          onBlur={fetchTags}
-                        />
+                        <div className="relative">
+                          <input
+                            className={`w-full py-3.5 px-4 text-sm rounded-2xl border-2 bg-white text-slate-800 placeholder-slate-400 transition-all duration-300 uppercase font-mono ${
+                              touched.module && errors.module
+                                ? 'border-rose-300 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
+                                : touched.module && !errors.module && form.module
+                                ? 'border-emerald-300 focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10'
+                                : 'border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10'
+                            } focus:outline-none`}
+                            placeholder="CS3012"
+                            required
+                            value={form.module}
+                            onChange={handleModuleChange}
+                            onBlur={() => {
+                              handleBlur('module');
+                              fetchTags();
+                            }}
+                            maxLength={6}
+                          />
+                          {form.module && (
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                              {touched.module && !errors.module ? (
+                                <Check size={16} className="text-emerald-500" />
+                              ) : touched.module && errors.module ? (
+                                <AlertCircle size={16} className="text-rose-500" />
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
+                        {touched.module && errors.module && (
+                          <ValidationError message={errors.module} />
+                        )}
+                        {!errors.module && form.module && (
+                          <p className="text-xs text-slate-400 flex items-center gap-1">
+                            <Info size={10} />
+                            Format: {VALIDATION_RULES.module.format}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -693,9 +1158,12 @@ export default function UploadPage() {
                           <Tag size={12} className="text-violet-600" />
                         </div>
                         Module Tags
-                        <span className="text-slate-400 text-xs font-normal">(optional)</span>
+                        <span className="text-slate-400 text-xs font-normal">
+                          (optional, max {VALIDATION_RULES.tags.maxCount})
+                        </span>
                       </label>
 
+                      {/* Selected Tags */}
                       {form.tags.length > 0 && (
                         <div className="flex flex-wrap gap-2 mb-3">
                           {form.tags.map(t => (
@@ -709,6 +1177,30 @@ export default function UploadPage() {
                         </div>
                       )}
 
+                      {/* Custom Tag Input */}
+                      {form.tags.length < VALIDATION_RULES.tags.maxCount && (
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            className="flex-1 py-2.5 px-4 text-sm rounded-xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 lowercase"
+                            placeholder="Add custom tag (lowercase, alphanumeric)"
+                            value={newTag}
+                            onChange={(e) => setNewTag(e.target.value.toLowerCase())}
+                            onKeyPress={(e) => e.key === 'Enter' && handleAddCustomTag(e)}
+                            maxLength={VALIDATION_RULES.tags.maxLength}
+                          />
+                          <MagneticButton
+                            type="button"
+                            onClick={handleAddCustomTag}
+                            disabled={!newTag.trim()}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all duration-300"
+                          >
+                            Add
+                          </MagneticButton>
+                        </div>
+                      )}
+
+                      {/* Suggested Tags */}
                       {suggestedTags.length > 0 && (
                         <div className="p-5 bg-gradient-to-br from-violet-50/80 via-fuchsia-50/50 to-pink-50/30 border border-violet-200/60 rounded-2xl space-y-3">
                           <div className="flex items-center gap-2">
@@ -717,20 +1209,30 @@ export default function UploadPage() {
                             <span className="text-xs text-slate-400">(click to add)</span>
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            {suggestedTags.filter(t => !form.tags.includes(t)).map(t => (
-                              <MagneticButton key={t} type="button" onClick={() => addTag(t)}
-                                className="group text-sm font-semibold px-4 py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 cursor-pointer transition-all duration-300 flex items-center gap-1.5 shadow-sm hover:shadow-md">
-                                <span className="text-violet-400 group-hover:text-violet-600 transition-colors text-lg">+</span>
-                                {t}
-                              </MagneticButton>
-                            ))}
+                            {suggestedTags
+                              .filter(t => !form.tags.includes(t))
+                              .slice(0, VALIDATION_RULES.tags.maxCount - form.tags.length)
+                              .map(t => (
+                                <MagneticButton
+                                  key={t}
+                                  type="button"
+                                  onClick={() => addTag(t)}
+                                  className="group text-sm font-semibold px-4 py-2 rounded-xl bg-white border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 cursor-pointer transition-all duration-300 flex items-center gap-1.5 shadow-sm hover:shadow-md"
+                                >
+                                  <span className="text-violet-400 group-hover:text-violet-600 transition-colors text-lg">+</span>
+                                  {t}
+                                </MagneticButton>
+                              ))}
                           </div>
                         </div>
                       )}
 
                       {suggestedTags.length === 0 && (form.title || form.module) && (
-                        <MagneticButton type="button" onClick={fetchTags}
-                          className="flex items-center gap-2 text-sm text-violet-600 hover:text-fuchsia-600 font-semibold transition-colors">
+                        <MagneticButton
+                          type="button"
+                          onClick={fetchTags}
+                          className="flex items-center gap-2 text-sm text-violet-600 hover:text-fuchsia-600 font-semibold transition-colors"
+                        >
                           <Sparkles size={14} />
                           Get AI tag suggestions
                         </MagneticButton>
@@ -741,33 +1243,37 @@ export default function UploadPage() {
               </TiltCard>
             </ScrollReveal>
 
-            {/* ── Section 3: Premium Toggle ── */}
+            {/* Section 3: Premium Toggle */}
             <ScrollReveal delay={250}>
               <TiltCard intensity={4}>
-                <div className={`rounded-3xl border-2 overflow-hidden transition-all duration-500 ${form.isPremium
-                  ? 'border-amber-300 bg-gradient-to-br from-amber-50 via-orange-50/50 to-yellow-50/30 shadow-2xl shadow-amber-500/20'
-                  : 'border-slate-200/60 bg-white/80 backdrop-blur-sm shadow-xl shadow-violet-500/5'
+                <div className={`rounded-3xl border-2 overflow-hidden transition-all duration-500 ${
+                  form.isPremium
+                    ? 'border-amber-300 bg-gradient-to-br from-amber-50 via-orange-50/50 to-yellow-50/30 shadow-2xl shadow-amber-500/20'
+                    : 'border-slate-200/60 bg-white/80 backdrop-blur-sm shadow-xl shadow-violet-500/5'
                 }`}>
                   <div className="p-8 space-y-5">
                     <div className="flex items-center gap-5">
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, isPremium: !form.isPremium })}
-                        className={`relative w-14 h-8 rounded-full transition-all duration-500 shrink-0 ${form.isPremium
-                          ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 shadow-lg shadow-amber-500/30'
-                          : 'bg-slate-200 hover:bg-slate-300'
+                        className={`relative w-14 h-8 rounded-full transition-all duration-500 shrink-0 ${
+                          form.isPremium
+                            ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 shadow-lg shadow-amber-500/30'
+                            : 'bg-slate-200 hover:bg-slate-300'
                         }`}
                       >
-                        <div className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow-md transition-all duration-500 flex items-center justify-center ${form.isPremium ? 'left-7' : 'left-1'
+                        <div className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow-md transition-all duration-500 flex items-center justify-center ${
+                          form.isPremium ? 'left-7' : 'left-1'
                         }`}>
                           {form.isPremium && <Crown size={12} className="text-amber-500" />}
                         </div>
                       </button>
 
                       <div className="flex items-center gap-4">
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 ${form.isPremium
-                          ? 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-500 shadow-lg shadow-amber-500/30'
-                          : 'bg-slate-100 border-2 border-slate-200'
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 ${
+                          form.isPremium
+                            ? 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-500 shadow-lg shadow-amber-500/30'
+                            : 'bg-slate-100 border-2 border-slate-200'
                         }`}>
                           <Crown size={20} className={form.isPremium ? 'text-white' : 'text-slate-400'} />
                         </div>
@@ -786,20 +1292,17 @@ export default function UploadPage() {
                             Students will need to purchase this resource to download it.
                           </p>
                         </div>
-                        <div className="space-y-2">
-                          <label className="block text-amber-700 text-sm font-bold">Price (LKR)</label>
-                          <div className="relative">
-                            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-amber-600 font-bold text-sm">LKR</span>
-                            <input
-                              type="number"
-                              className="w-full py-3.5 pl-16 pr-5 text-sm rounded-2xl border-2 border-amber-200 bg-white text-slate-800 placeholder-amber-400 focus:border-amber-400 focus:outline-none focus:ring-4 focus:ring-amber-500/10 transition-all duration-300"
-                              placeholder="e.g. 500"
-                              min="0"
-                              value={form.price}
-                              onChange={e => setForm({ ...form, price: e.target.value })}
-                            />
-                          </div>
-                        </div>
+                        <ValidatedInput
+                          label="Price (LKR)"
+                          type="number"
+                          value={form.price}
+                          onChange={(e) => handleInputChange('price', e.target.value)}
+                          onBlur={() => handleBlur('price')}
+                          error={touched.price ? errors.price : null}
+                          placeholder="e.g. 500"
+                          min="0"
+                          max={VALIDATION_RULES.price.max}
+                        />
                       </div>
                     )}
                   </div>
@@ -807,7 +1310,7 @@ export default function UploadPage() {
               </TiltCard>
             </ScrollReveal>
 
-            {/* ── Section 4: File Upload ── */}
+            {/* Section 4: File Upload */}
             <ScrollReveal delay={300}>
               <TiltCard intensity={4}>
                 <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-xl shadow-pink-500/5 overflow-hidden">
@@ -825,10 +1328,13 @@ export default function UploadPage() {
 
                   <div className="p-8">
                     <div
-                      className={`rounded-3xl border-2 border-dashed p-12 text-center cursor-pointer transition-all duration-500 relative overflow-hidden ${dragActive
-                        ? 'border-violet-400 bg-gradient-to-br from-violet-50 via-fuchsia-50 to-pink-50 scale-[1.02]'
-                        : file
+                      className={`rounded-3xl border-2 border-dashed p-12 text-center cursor-pointer transition-all duration-500 relative overflow-hidden ${
+                        dragActive
+                          ? 'border-violet-400 bg-gradient-to-br from-violet-50 via-fuchsia-50 to-pink-50 scale-[1.02]'
+                          : file
                           ? 'border-violet-300 bg-gradient-to-br from-violet-50/50 via-fuchsia-50/30 to-pink-50/30'
+                          : touched.file && errors.file
+                          ? 'border-rose-300 bg-rose-50/30'
                           : 'border-slate-300 hover:border-violet-300 hover:bg-gradient-to-br hover:from-violet-50/30 hover:to-fuchsia-50/20'
                       }`}
                       onDragEnter={handleDrag}
@@ -837,7 +1343,6 @@ export default function UploadPage() {
                       onDrop={handleDrop}
                       onClick={() => !file && fileInputRef.current?.click()}
                     >
-                      {/* Background decoration */}
                       {dragActive && (
                         <div className="absolute inset-0 animate-pulse-glow rounded-3xl" />
                       )}
@@ -863,7 +1368,7 @@ export default function UploadPage() {
                         </div>
                       ) : (
                         <div className="space-y-5 relative">
-                          <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-violet-100 via-fuchsia-100 to-pink-100 border-2 border-dashed border-violet-300 flex items-center justify-center group-hover:border-violet-400 transition-all duration-300">
+                          <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-violet-100 via-fuchsia-100 to-pink-100 border-2 border-dashed border-violet-300 flex items-center justify-center transition-all duration-300">
                             <Upload size={32} className="text-violet-400" />
                           </div>
                           <div>
@@ -883,16 +1388,22 @@ export default function UploadPage() {
                         ref={fileInputRef}
                         type="file"
                         className="hidden"
-                        onChange={e => { if (e.target.files[0]) setFile(e.target.files[0]); }}
-                        accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png"
+                        onChange={handleFileSelect}
+                        accept={VALIDATION_RULES.file.allowedExtensions.join(',')}
                       />
                     </div>
+
+                    {touched.file && errors.file && (
+                      <div className="mt-4">
+                        <ValidationError message={errors.file} />
+                      </div>
+                    )}
                   </div>
                 </div>
               </TiltCard>
             </ScrollReveal>
 
-            {/* ── Submit ── */}
+            {/* Submit */}
             <ScrollReveal delay={350}>
               <div className="space-y-5">
                 <div className="flex items-start gap-4 px-6 py-5 rounded-2xl bg-gradient-to-r from-violet-50 via-fuchsia-50 to-pink-50 border border-violet-200/60">
@@ -910,9 +1421,10 @@ export default function UploadPage() {
                 <MagneticButton
                   type="submit"
                   disabled={loading}
-                  className={`group relative w-full py-5 rounded-2xl text-lg font-bold flex items-center justify-center gap-3 transition-all duration-500 overflow-hidden ${loading
-                    ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white shadow-2xl shadow-violet-500/30 hover:shadow-3xl hover:shadow-violet-500/40 hover:-translate-y-1'
+                  className={`group relative w-full py-5 rounded-2xl text-lg font-bold flex items-center justify-center gap-3 transition-all duration-500 overflow-hidden ${
+                    loading
+                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white shadow-2xl shadow-violet-500/30 hover:shadow-3xl hover:shadow-violet-500/40 hover:-translate-y-1'
                   }`}
                 >
                   {!loading && (
