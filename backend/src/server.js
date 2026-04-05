@@ -18,6 +18,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/resources', require('./routes/resources'));
 app.use('/api/questions', require('./routes/questions'));
+app.use('/api/discussions', require('./routes/discussions'));
 app.use('/api/search', require('./routes/search'));
 app.use('/api/cart', require('./routes/cart'));
 app.use('/api/admin', require('./routes/admin'));

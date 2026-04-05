@@ -43,6 +43,15 @@ const reportSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const moderationSchema = new mongoose.Schema(
+  {
+    moderatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    moderationReason: { type: String, trim: true, default: '' },
+    moderatedAt: { type: Date },
+  },
+  { _id: false }
+);
+
 const questionSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
@@ -77,6 +86,7 @@ const questionSchema = new mongoose.Schema(
       enum: ['active', 'reported', 'resolved', 'deleted'],
       default: 'active',
     },
+    moderation: { type: moderationSchema, default: () => ({}) },
     isClosed: { type: Boolean, default: false },
     similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     moduleTags: [{ type: String }],

@@ -229,10 +229,39 @@ export default function AdminPage() {
 
   const moderateQuestion = async (id, status) => {
     try {
-      await axios.put(`/api/admin/questions/${id}/status`, { status });
+      const defaultReason = status === 'active'
+        ? 'Report reviewed and dismissed'
+        : status === 'resolved'
+        ? 'Issue reviewed and resolved'
+        : 'Question removed by admin moderation';
+      const reason = window.prompt('Enter moderation reason:', defaultReason);
+
+      if (reason === null) return;
+      if (!reason.trim()) {
+        toast.error('Moderation reason is required');
+        return;
+      }
+
+      await axios.put(`/api/admin/questions/${id}/status`, {
+        status,
+        moderationReason: reason.trim(),
+      });
       setReportedQuestions(p => p.filter(q => q._id !== id));
       toast.success(`Question ${status}!`);
-    } catch { toast.error('Action failed'); }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Action failed');
+    }
+  };
+
+  const formatDateTime = (date) => {
+    if (!date) return '-';
+    return new Date(date).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   };
 
   const toggleUser = async (id) => {
@@ -847,6 +876,21 @@ export default function AdminPage() {
               ) : (
                 <div className="space-y-4">
                   {reportedQuestions.map((q, idx) => (
+                    (() => {
+                      const latestReport = Array.isArray(q.reports) && q.reports.length > 0
+                        ? [...q.reports].sort(
+                            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+                          )[0]
+                        : null;
+                      const uniqueReporterCount = Array.isArray(q.reports)
+                        ? new Set(
+                            q.reports
+                              .map((report) => report?.user?._id || report?.user)
+                              .filter(Boolean)
+                          ).size
+                        : 0;
+
+                      return (
                     <FadeIn key={q._id} delay={idx * 80}>
                       <div className="bg-white rounded-2xl border border-green-100
                         shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
@@ -865,11 +909,11 @@ export default function AdminPage() {
                                 <div>
                                   <h3 className="font-display font-bold text-green-900
                                     leading-snug">
-                                    {q.title}
+                                    {q.title || 'Untitled question'}
                                   </h3>
-                                  <div className="flex items-center gap-2 mt-1.5">
+                                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                                     <span className="text-xs text-green-500">
-                                      by {q.author?.name}
+                                      by {q.author?.name || 'Unknown user'}
                                     </span>
                                     <span className="w-1 h-1 rounded-full bg-green-300" />
                                     <span className="inline-flex items-center gap-1 text-xs
@@ -878,9 +922,37 @@ export default function AdminPage() {
                                       <AlertTriangle size={10} />
                                       {q.reports?.length || 0} reports
                                     </span>
+                                    <span className="text-xs text-green-500">
+                                      {uniqueReporterCount} unique reporters
+                                    </span>
+                                    <span className="text-xs text-green-500 capitalize">
+                                      Status: {q.status || 'reported'}
+                                    </span>
                                   </div>
                                 </div>
                               </div>
+
+                              <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-4 text-sm text-green-700">
+                                <p className="font-semibold text-rose-700">Latest report</p>
+                                <p className="mt-1 whitespace-pre-wrap">
+                                  {latestReport?.reason || 'No report reason available for this older record.'}
+                                </p>
+                                <p className="mt-2 text-xs text-green-500">
+                                  Reported by {latestReport?.user?.name || 'Unknown user'} on {formatDateTime(latestReport?.createdAt)}
+                                </p>
+                              </div>
+
+                              {q.moderation?.moderatedAt && (
+                                <div className="rounded-xl border border-amber-100 bg-amber-50/60 p-4 text-sm text-amber-800">
+                                  <p className="font-semibold">Last moderation</p>
+                                  <p className="mt-1 whitespace-pre-wrap">
+                                    {q.moderation?.moderationReason || 'No moderation reason recorded.'}
+                                  </p>
+                                  <p className="mt-2 text-xs text-amber-700">
+                                    By {q.moderation?.moderatedBy?.name || 'Admin'} on {formatDateTime(q.moderation?.moderatedAt)}
+                                  </p>
+                                </div>
+                              )}
                             </div>
 
                             <div className="flex gap-2 shrink-0">
@@ -893,6 +965,16 @@ export default function AdminPage() {
                                   hover:-translate-y-0.5 transition-all duration-300"
                               >
                                 <CheckCircle size={14} /> Keep
+                              </button>
+                              <button
+                                onClick={() => moderateQuestion(q._id, 'resolved')}
+                                className="flex items-center gap-1.5 px-4 py-2.5
+                                  rounded-xl bg-white border-2 border-amber-200
+                                  text-amber-700 text-xs font-semibold hover:bg-amber-50
+                                  hover:border-amber-300 hover:-translate-y-0.5
+                                  transition-all duration-300"
+                              >
+                                <Clock size={14} /> Resolve
                               </button>
                               <button
                                 onClick={() => moderateQuestion(q._id, 'deleted')}
@@ -909,6 +991,8 @@ export default function AdminPage() {
                         </div>
                       </div>
                     </FadeIn>
+                      );
+                    })()
                   ))}
                 </div>
               )}

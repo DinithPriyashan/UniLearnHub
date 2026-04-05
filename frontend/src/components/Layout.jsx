@@ -5,7 +5,7 @@ import {
   BookOpen, Search, MessageSquare, Upload, ShoppingCart,
   Shield, Trophy, Bell, Menu, X, LogOut, Home, BookMarked,
   Lock, Sparkles, ChevronRight, Heart, Star, Zap,
-  GraduationCap, Users, ArrowRight, Globe, Award
+  GraduationCap, Users, ArrowRight, Globe, Award, MessagesSquare
 } from 'lucide-react';
 
 export default function Layout() {
@@ -32,6 +32,7 @@ export default function Layout() {
   const navLinks = [
     { to: '/',            label: 'Home',        icon: Home         },
     { to: '/resources',   label: 'Resources',   icon: BookOpen     },
+    { to: '/discussions', label: 'Discussions', icon: MessagesSquare },
     { to: '/questions',   label: 'Q&A',         icon: MessageSquare },
     { to: '/search',      label: 'Search',      icon: Search       },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy       },
@@ -620,7 +621,8 @@ export default function Layout() {
                   </h3>
                   <ul className="space-y-2.5">
                     {[
-                      { to: '/resources', label: 'Browse Resources' },
+                    { to: '/resources', label: 'Browse Resources' },
+                      { to: '/discussions', label: 'Discussions' },
                       { to: '/questions', label: 'Q&A Forum' },
                       { to: '/leaderboard', label: 'Leaderboard' },
                       { to: '/search', label: 'Search' },

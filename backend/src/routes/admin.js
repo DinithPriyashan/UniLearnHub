@@ -1,6 +1,7 @@
 const express  = require('express');
 const router   = express.Router();
 const fs       = require('fs');
+const mongoose = require('mongoose');
 const path     = require('path');
 const Resource = require('../models/Resource');
 const Question = require('../models/Question');
@@ -8,6 +9,8 @@ const User     = require('../models/User');
 const { protect, admin } = require('../middleware/auth');
 
 router.use(protect, admin);
+
+const QUESTION_MODERATION_STATUSES = ['active', 'resolved', 'deleted'];
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 router.get('/users', async (req, res) => {
@@ -142,6 +145,8 @@ router.get('/questions/reported', async (req, res) => {
       ],
     })
       .populate('author', 'name email')
+      .populate('reports.user', 'name email')
+      .populate('moderation.moderatedBy', 'name email')
       .sort({ updatedAt: -1, createdAt: -1 });
     res.json({ success: true, questions });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
@@ -149,7 +154,53 @@ router.get('/questions/reported', async (req, res) => {
 
 router.put('/questions/:id/status', async (req, res) => {
   try {
-    const question = await Question.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+    const { status, moderationReason = '' } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid question ID' });
+    }
+
+    if (!QUESTION_MODERATION_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Status must be one of: ${QUESTION_MODERATION_STATUSES.join(', ')}`,
+      });
+    }
+
+    const cleanModerationReason = String(moderationReason || '').trim();
+
+    if (cleanModerationReason.length > 300) {
+      return res.status(400).json({
+        success: false,
+        message: 'Moderation reason must be 300 characters or less',
+      });
+    }
+
+    if (status !== 'active' && !cleanModerationReason) {
+      return res.status(400).json({
+        success: false,
+        message: 'Moderation reason is required for resolve or delete actions',
+      });
+    }
+
+    const question = await Question.findById(req.params.id);
+    if (!question) {
+      return res.status(404).json({ success: false, message: 'Question not found' });
+    }
+
+    question.status = status;
+    question.moderation = {
+      moderatedBy: req.user._id,
+      moderationReason: cleanModerationReason,
+      moderatedAt: new Date(),
+    };
+
+    if (status === 'active') {
+      question.moderation.moderationReason = cleanModerationReason || 'Report dismissed by admin';
+    }
+
+    await question.save();
+
     res.json({ success: true, question });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
