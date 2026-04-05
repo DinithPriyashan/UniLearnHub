@@ -21,10 +21,16 @@ exports.getSummary = async (req, res) => {
       .limit(5)
       .select('title downloads trustScore module');
 
+    const type = req.query.type;
+    let sortOption = { points: -1 };
+    if (type === 'active_participants') {
+      sortOption = { urgentAnswersCount: -1, points: -1 };
+    }
+
     const topContributors = await User.find()
-      .sort({ points: -1 })
-      .limit(5)
-      .select('name points badges faculty');
+      .sort(sortOption)
+      .limit(20)
+      .select('name points badges faculty urgentAnswersCount');
 
     res.json({
       success: true,

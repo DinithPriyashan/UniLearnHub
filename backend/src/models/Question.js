@@ -83,6 +83,7 @@ const questionSchema = new mongoose.Schema(
     },
 
     isClosed: { type: Boolean, default: false },
+    isUrgent: { type: Boolean, default: false },
     similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     moduleTags: [{ type: String }],
   },

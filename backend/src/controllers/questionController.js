@@ -306,6 +306,7 @@ exports.createQuestion = async (req, res) => {
       moduleTags,
       questionType,
       mcqOptions,
+      isUrgent,
     } = req.body;
 
     const validationError = validateQuestionPayload({
@@ -346,6 +347,7 @@ exports.createQuestion = async (req, res) => {
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
       questionType,
+      isUrgent: Boolean(isUrgent),
       mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
@@ -370,10 +372,10 @@ exports.createQuestion = async (req, res) => {
     });
 
     await notifyNewQandA({
-      title: 'New Question Posted',
-      message: `${req.user.name} posted a new question in ${module.trim().toUpperCase()}.`,
+      title: isUrgent ? 'Urgent Question' : 'New Question Posted',
+      message: `${req.user.name} posted a new ${isUrgent ? 'urgent ' : ''}question in ${module.trim().toUpperCase()}.`,
       senderId: req.user._id,
-      type: 'question',
+      type: isUrgent ? 'urgent_question' : 'question',
       link: `/questions/${question._id}`,
     });
 
@@ -416,6 +418,7 @@ exports.forceCreateQuestion = async (req, res) => {
       moduleTags,
       questionType,
       mcqOptions,
+      isUrgent,
     } = req.body;
 
     const validationError = validateQuestionPayload({
@@ -458,6 +461,7 @@ exports.forceCreateQuestion = async (req, res) => {
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
       questionType,
+      isUrgent: Boolean(isUrgent),
       mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
@@ -484,12 +488,10 @@ exports.forceCreateQuestion = async (req, res) => {
     });
 
     await notifyNewQandA({
-      title: 'New Question Posted',
-      message: `${req.user.name || 'A user'} posted a new question in ${module
-        .trim()
-        .toUpperCase()}.`,
+      title: isUrgent ? 'Urgent Question' : 'New Question Posted',
+      message: `${req.user.name || 'A user'} posted a new ${isUrgent ? 'urgent ' : ''}question in ${module.trim().toUpperCase()}.`,
       senderId: req.user._id,
-      type: 'question',
+      type: isUrgent ? 'urgent_question' : 'question',
       link: `/questions/${question._id}`,
     });
 
@@ -691,16 +693,37 @@ exports.addAnswer = async (req, res) => {
     });
 
     await recalculateBestAnswer(question);
+    
+    let bonusPoints = 0;
+    let rankUpdate = {};
+    if (question.isUrgent) {
+      bonusPoints = 10;
+      rankUpdate = { $inc: { urgentAnswersCount: 1 } };
+      if (question.answers.length >= 5) {
+        question.isUrgent = false;
+        await createNotification({
+          userId: question.author._id || question.author,
+          title: 'Urgent Goal Reached',
+          message: 'Your urgent question has received maximum answers and is no longer marked urgent.',
+          type: 'question',
+          link: `/questions/${question._id}`
+        });
+      }
+    }
+    
     await question.save();
 
     await User.findByIdAndUpdate(req.user._id, {
-      $inc: { points: 15 },
+      $inc: { points: 15 + bonusPoints },
+      ...rankUpdate
     });
 
     await createNotification({
       userId: req.user._id,
       title: 'Answer Submitted Successfully',
-      message: 'Your answer was added successfully. You earned 15 points.',
+      message: bonusPoints > 0 
+        ? `Your answer was added successfully. You earned 15 points + ${bonusPoints} urgent bonus!`
+        : 'Your answer was added successfully. You earned 15 points.',
       type: 'success',
       link: `/questions/${req.params.id}`,
     });
@@ -708,7 +731,9 @@ exports.addAnswer = async (req, res) => {
     await createNotification({
       userId: req.user._id,
       title: 'Points Earned',
-      message: 'You earned 15 points for submitting an answer.',
+      message: bonusPoints > 0 
+        ? `You earned 15 points + ${bonusPoints} bonus points for answering an urgent question.`
+        : 'You earned 15 points for submitting an answer.',
       type: 'points',
       link: `/questions/${req.params.id}`,
     });
@@ -915,9 +940,26 @@ exports.submitMcqAnswer = async (req, res) => {
       });
     }
 
+    let bonusPoints = 0;
+    let rankUpdate = {};
+    if (question.isUrgent) {
+      bonusPoints = 10;
+      rankUpdate = { $inc: { urgentAnswersCount: 1 } };
+      if (question.mcqResponses.length >= 10) {
+        question.isUrgent = false;
+        await createNotification({
+          userId: question.author._id || question.author,
+          title: 'Urgent Goal Reached',
+          message: 'Your urgent question has received maximum answers and is no longer marked urgent.',
+          type: 'question',
+          link: `/questions/${question._id}`
+        });
+      }
+    }
+
     await question.save();
 
-    let points = 5;
+    let points = 5 + bonusPoints;
 
     const correctAnswers = (question.mcqOptions || [])
       .filter((opt) => opt.correct)
@@ -933,14 +975,15 @@ exports.submitMcqAnswer = async (req, res) => {
 
     await User.findByIdAndUpdate(req.user._id, {
       $inc: { points },
+      ...rankUpdate
     });
 
     await createNotification({
       userId: req.user._id,
       title: isCorrect ? 'Correct Answer Submitted' : 'Answer Submitted Successfully',
       message: isCorrect
-        ? `Correct! Your answer was submitted successfully. You earned ${points} points.`
-        : `Your answer was submitted successfully. You earned ${points} points.`,
+        ? `Correct! Your answer was submitted successfully. You earned ${points} points (including any bonus).`
+        : `Your answer was submitted successfully. You earned ${points} points (including any bonus).`,
       type: isCorrect ? 'success' : 'answer',
       link: `/questions/${req.params.id}`,
     });
@@ -1254,3 +1297,35 @@ exports.reportQuestion = async (req, res) => {
   }
 };
 
+// =========================
+// Toggle Urgent status
+// =========================
+exports.toggleUrgent = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid question ID' });
+    }
+    const question = await Question.findById(id);
+    if (!question) {
+      return res.status(404).json({ success: false, message: 'Question not found' });
+    }
+    if (question.author.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Only the question owner can toggle urgent status' });
+    }
+    
+    const isMcq = question.questionType === 'mcq' || question.questionType === 'multiple_choice_question';
+    if (!isMcq && question.answers.length >= 5 && !question.isUrgent) {
+       return res.status(400).json({ success: false, message: 'Cannot mark urgent because maximum answers reached' });
+    }
+    if (isMcq && question.mcqResponses.length >= 10 && !question.isUrgent) {
+       return res.status(400).json({ success: false, message: 'Cannot mark urgent because maximum answers reached' });
+    }
+    
+    question.isUrgent = !question.isUrgent;
+    await question.save();
+    res.json({ success: true, isUrgent: question.isUrgent, message: question.isUrgent ? 'Marked as urgent' : 'Urgent mark removed' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to toggle urgent' });
+  }
+};

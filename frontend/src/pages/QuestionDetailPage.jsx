@@ -8,9 +8,10 @@ import {
   ThumbsUp,
   Award,
   MessageSquare,
-  AlertTriangle,
   CheckCircle,
   Trash2,
+  Zap,
+  AlertTriangle,
 } from 'lucide-react';
 
 export default function QuestionDetailPage() {
@@ -29,6 +30,7 @@ export default function QuestionDetailPage() {
   const [deletingAnswerId, setDeletingAnswerId] = useState(null);
   const [deletingQuestion, setDeletingQuestion] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [togglingUrgent, setTogglingUrgent] = useState(false);
 
   useEffect(() => {
     fetchQuestion();
@@ -356,6 +358,25 @@ export default function QuestionDetailPage() {
     }
   };
 
+  const handleToggleUrgent = async () => {
+    if (!user) {
+      toast.error('Please login');
+      return;
+    }
+
+    setTogglingUrgent(true);
+    try {
+      const res = await axios.put(`/api/questions/${id}/urgent`);
+      setQuestion((prev) => ({ ...prev, isUrgent: res.data.isUrgent }));
+      toast.success(res.data.message || 'Urgent status updated');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to update urgent status');
+    } finally {
+      setTogglingUrgent(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-3xl mx-auto p-8">
@@ -446,64 +467,87 @@ export default function QuestionDetailPage() {
     );
   });
 
+  const getTypeConfig = (type) => {
+    switch(type) {
+      case 'essay': return { bg: 'from-violet-50 to-fuchsia-50', text: 'text-violet-700', border: 'border-violet-200/60', label: 'Essay' };
+      case 'mcq': return { bg: 'from-cyan-50 to-blue-50', text: 'text-blue-700', border: 'border-blue-200/60', label: 'MCQ' };
+      case 'multiple_choice_question': return { bg: 'from-amber-50 to-orange-50', text: 'text-amber-700', border: 'border-amber-200/60', label: 'Multiple Correct' };
+      default: return { bg: 'from-slate-50 to-gray-50', text: 'text-slate-700', border: 'border-slate-200/60', label: type || 'Question' };
+    }
+  };
+  const typeConfig = getTypeConfig(question.questionType);
+
  return (
   <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-    <div className="card p-6 space-y-4">
-      <div className="flex gap-2 flex-wrap">
-        <span className="badge bg-teal-50 text-teal-700">{question.module}</span>
+    <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-lg shadow-violet-500/5 p-6 sm:p-8 space-y-5">
+      <div className="flex gap-2 flex-wrap mb-2">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 text-violet-700 border border-violet-200/60 shadow-sm text-xs font-bold">
+          {question.module}
+        </span>
 
-        <span className="badge bg-indigo-50 text-indigo-700 border border-indigo-200 capitalize">
-          {question.questionType === 'multiple_choice_question'
-            ? 'Multiple Choice Question'
-            : question.questionType}
+        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r ${typeConfig.bg} ${typeConfig.text} border ${typeConfig.border} shadow-sm text-xs font-bold`}>
+          {typeConfig.label}
         </span>
 
         {question.faculty && (
-          <span className="badge bg-green-50 text-green-600">{question.faculty}</span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 text-slate-600 border border-slate-200 shadow-sm text-xs font-bold">{question.faculty}</span>
         )}
 
         {question.year && (
-          <span className="badge bg-lime-50 text-lime-700">Year {question.year}</span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 text-slate-600 border border-slate-200 shadow-sm text-xs font-bold">Year {question.year}</span>
         )}
 
         {bestAnswer && isEssay && (
-          <span className="badge bg-emerald-50 text-emerald-700 flex items-center gap-1 border border-emerald-200">
-            <CheckCircle size={10} /> Best Answer Selected
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-emerald-50 to-green-50 text-emerald-700 border border-emerald-200 shadow-sm text-xs font-bold">
+            <CheckCircle size={12} /> Best Answer Selected
           </span>
         )}
 
         {question.isClosed && (
-          <span className="badge bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-rose-50 to-red-50 text-rose-700 border border-rose-200 shadow-sm text-xs font-bold">
             Closed
+          </span>
+        )}
+
+        {question.isUrgent && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-fuchsia-500 to-rose-500 text-white shadow-sm text-xs font-bold shadow-fuchsia-500/20">
+            <Zap size={12} className="fill-white" /> Urgent
           </span>
         )}
       </div>
 
-      <h1 className="text-xl font-display font-bold text-green-900">
+      <h1 className="text-2xl sm:text-3xl font-display font-black text-slate-800 leading-snug">
         {question.title}
       </h1>
 
-      <p className="text-green-700 leading-relaxed whitespace-pre-wrap">
+      <p className="text-slate-600 leading-relaxed whitespace-pre-wrap text-[15px]">
         {question.content}
       </p>
 
-      <div className="flex items-center gap-4 text-sm text-green-500 flex-wrap">
-        <span className="font-medium text-green-700">{question.author?.name}</span>
-        <span>{new Date(question.createdAt).toLocaleDateString()}</span>
-        <span>{question.views || 0} views</span>
+      <div className="flex items-center gap-4 text-sm text-slate-500 flex-wrap py-2">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white font-bold text-xs shadow-md">
+            {question.author?.name?.[0]?.toUpperCase() || '?'}
+          </div>
+          <span className="font-bold text-slate-700">{question.author?.name || 'Anonymous'}</span>
+        </div>
+        <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+        <span className="font-medium">{new Date(question.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+        <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+        <span className="font-medium">{question.views || 0} views</span>
       </div>
 
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex items-center gap-3 flex-wrap pt-2 border-t border-slate-100">
         <button
           onClick={handleLikeQuestion}
           disabled={likingQuestion || isQuestionOwner}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all text-sm ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all text-sm font-bold shadow-sm ${
             questionLikedByUser
-              ? 'bg-teal-50 border-teal-300 text-teal-700'
-              : 'bg-green-50 hover:bg-teal-50 border-green-200 hover:border-teal-300 text-green-600 hover:text-teal-700'
+              ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-violet-500/25'
+              : 'bg-white border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-600 hover:shadow-md'
           } ${isQuestionOwner ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <ThumbsUp size={13} />
+          <ThumbsUp size={16} className={questionLikedByUser ? 'text-white' : ''} />
           {question.upvotes?.length || 0}
         </button>
 
@@ -511,51 +555,86 @@ export default function QuestionDetailPage() {
           <button
             onClick={handleReport}
             disabled={reporting}
-            className="btn-ghost text-xs text-rose-500 flex items-center gap-1"
+            className="text-xs font-bold text-slate-400 hover:text-rose-500 flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors"
           >
-            <AlertTriangle size={12} />
+            <AlertTriangle size={14} />
             {reporting ? 'Reporting...' : 'Report'}
           </button>
         )}
 
         {isQuestionOwner && (
-          <button
-            onClick={handleDeleteQuestion}
-            disabled={deletingQuestion}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-sm hover:bg-rose-100"
-          >
-            <Trash2 size={13} />
-            {deletingQuestion ? 'Deleting...' : 'Delete Question'}
-          </button>
+          <>
+            <button
+              onClick={handleToggleUrgent}
+              disabled={togglingUrgent}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 text-sm font-bold transition-colors ml-auto ${
+                question.isUrgent ? 'border-amber-200 bg-amber-50 text-amber-600 hover:bg-amber-100' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Zap size={16} />
+              {togglingUrgent ? 'Toggling...' : question.isUrgent ? 'Remove Urgent' : 'Mark Urgent'}
+            </button>
+
+            <button
+              onClick={handleDeleteQuestion}
+              disabled={deletingQuestion}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-rose-100 bg-rose-50 text-rose-600 text-sm font-bold hover:bg-rose-100 hover:border-rose-200 transition-colors ${question.isUrgent ? '' : 'ml-auto'}`}
+            >
+              <Trash2 size={16} />
+              {deletingQuestion ? 'Deleting...' : 'Delete Question'}
+            </button>
+          </>
         )}
       </div>
     </div>
 
+    {question.isUrgent && !isQuestionOwner && (
+      <div className="flex items-center p-5 rounded-3xl bg-gradient-to-r from-fuchsia-50 via-rose-50 to-pink-50 border-2 border-fuchsia-200/60 shadow-lg shadow-fuchsia-500/5 mb-6 gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-rose-500 flex items-center justify-center shrink-0 shadow-md shadow-fuchsia-500/30">
+          <Zap size={22} className="text-white fill-white/50" />
+        </div>
+        <div>
+          <h4 className="font-bold text-fuchsia-900 text-lg">Urgent Question Bonus</h4>
+          <p className="text-sm font-medium text-fuchsia-700">Answer this question to earn an extra +10 points and increase your Active Participant ranking on the Leaderboard!</p>
+        </div>
+      </div>
+    )}
+
     {isSingleMcq && (
-      <div className="card p-5 space-y-4">
-        <h3 className="font-display font-semibold text-green-900">MCQ Options</h3>
+      <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-lg shadow-blue-500/5 p-6 sm:p-8 space-y-6">
+        <div>
+          <h3 className="font-display font-bold text-slate-800 text-lg">MCQ Options</h3>
+          <p className="text-sm text-slate-500 mt-1">Select the correct single option</p>
+        </div>
 
         <div className="space-y-3">
           {question.mcqOptions?.length > 0 ? (
             question.mcqOptions.map((option, index) => (
               <label
                 key={index}
-                className="flex items-center justify-between gap-3 border rounded-xl px-4 py-3 cursor-pointer hover:bg-green-50"
+                className={`flex items-center justify-between gap-4 border-2 rounded-2xl px-5 py-4 cursor-pointer transition-all duration-300 ${
+                  selectedMcqOption === option.text
+                    ? 'border-blue-400 bg-blue-50/50 shadow-sm'
+                    : 'border-slate-100 bg-white hover:border-blue-200 hover:bg-blue-50/30'
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <input
-                    type="radio"
-                    name="mcqOption"
-                    checked={selectedMcqOption === option.text}
-                    onChange={() => setSelectedMcqOption(option.text)}
-                  />
-                  <span className="text-green-800">{option.text}</span>
+                <div className="flex items-center gap-4">
+                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                    selectedMcqOption === option.text ? 'border-blue-500 pt-[0px]' : 'border-slate-300'
+                  }`}>
+                    {selectedMcqOption === option.text && <div className="w-2.5 h-2.5 bg-blue-500 rounded-full" />}
+                  </div>
+                  <span className={`font-medium ${selectedMcqOption === option.text ? 'text-blue-900' : 'text-slate-700'}`}>
+                    {option.text}
+                  </span>
                 </div>
-                <span className="text-sm text-green-600">{mcqCounts[index]} votes</span>
+                <div className="shrink-0 text-xs font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
+                  {mcqCounts[index]} votes
+                </div>
               </label>
             ))
           ) : (
-            <div className="card p-4 text-red-500 text-sm">
+            <div className="bg-rose-50 text-rose-600 border border-rose-200 p-4 rounded-xl text-sm font-medium">
               No MCQ options available.
             </div>
           )}
@@ -565,12 +644,12 @@ export default function QuestionDetailPage() {
           <button
             onClick={handleSubmitMcq}
             disabled={submitting}
-            className="btn-primary"
+            className="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/35 hover:-translate-y-0.5 transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting ? 'Submitting...' : 'Submit MCQ Answer'}
           </button>
         ) : (
-          <Link to="/login" className="text-teal-600 hover:text-teal-700 font-medium">
+          <Link to="/login" className="block text-center py-3 text-blue-600 hover:text-blue-700 font-bold bg-blue-50 rounded-xl">
             Login to answer this MCQ
           </Link>
         )}
@@ -578,38 +657,44 @@ export default function QuestionDetailPage() {
     )}
 
     {isMultipleChoiceQuestion && (
-      <div className="card p-5 space-y-4">
-        <h3 className="font-display font-semibold text-green-900">
-          Multiple Choice Question
-        </h3>
-
-        <p className="text-sm text-green-600">
-          Select one or more correct answers.
-        </p>
+      <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-lg shadow-orange-500/5 p-6 sm:p-8 space-y-6">
+        <div>
+          <h3 className="font-display font-bold text-slate-800 text-lg">Multiple Choice Question</h3>
+          <p className="text-sm text-slate-500 mt-1">Select one or more correct options</p>
+        </div>
 
         <div className="space-y-3">
           {question.mcqOptions?.length > 0 ? (
-            question.mcqOptions.map((option, index) => (
+            question.mcqOptions.map((option, index) => {
+              const isSelected = selectedMultiOptions.includes(option.text);
+              return (
               <label
                 key={index}
-                className="flex items-center justify-between gap-3 border rounded-xl px-4 py-3 cursor-pointer hover:bg-green-50"
+                className={`flex items-center justify-between gap-4 border-2 rounded-2xl px-5 py-4 cursor-pointer transition-all duration-300 ${
+                  isSelected
+                    ? 'border-orange-400 bg-orange-50/50 shadow-sm'
+                    : 'border-slate-100 bg-white hover:border-orange-200 hover:bg-orange-50/30'
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedMultiOptions.includes(option.text)}
-                    onChange={() => handleToggleMultiOption(option.text)}
-                  />
-                  <span className="text-green-800">{option.text}</span>
+                <div className="flex items-center gap-4">
+                  <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${
+                    isSelected ? 'border-orange-500 bg-orange-500 text-white' : 'border-slate-300'
+                  }`}>
+                    {isSelected && <CheckCircle size={14} />}
+                  </div>
+                  <span className={`font-medium ${isSelected ? 'text-orange-900' : 'text-slate-700'}`}>
+                    {option.text}
+                  </span>
                 </div>
-                <span className="text-sm text-green-600">
-                  {multiCounts[index]} selections
-                </span>
+                <div className="shrink-0 text-xs font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
+                  {multiCounts[index]} picks
+                </div>
               </label>
-            ))
+              );
+            })
           ) : (
-            <div className="card p-4 text-red-500 text-sm">
-              No multiple choice options available.
+            <div className="bg-rose-50 text-rose-600 border border-rose-200 p-4 rounded-xl text-sm font-medium">
+              No options available.
             </div>
           )}
         </div>
@@ -618,12 +703,12 @@ export default function QuestionDetailPage() {
           <button
             onClick={handleSubmitMultipleChoice}
             disabled={submitting}
-            className="btn-primary"
+            className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold shadow-lg shadow-orange-500/25 hover:shadow-xl hover:shadow-orange-500/35 hover:-translate-y-0.5 transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {submitting ? 'Submitting...' : 'Submit Multiple Choice Answer'}
+            {submitting ? 'Submitting...' : 'Submit Answer Options'}
           </button>
         ) : (
-          <Link to="/login" className="text-teal-600 hover:text-teal-700 font-medium">
+          <Link to="/login" className="block text-center py-3 text-orange-600 hover:text-orange-700 font-bold bg-orange-50 rounded-xl">
             Login to answer this question
           </Link>
         )}
@@ -631,21 +716,24 @@ export default function QuestionDetailPage() {
     )}
 
     {isEssay && bestAnswer && (
-      <div className="card border-emerald-300 bg-emerald-50 p-5 space-y-3">
-        <div className="flex items-center gap-2 text-emerald-700 font-medium text-sm">
-          <Award size={15} /> Best Answer
+      <div className="bg-gradient-to-r from-emerald-50 to-green-50 rounded-3xl border-2 border-emerald-200 shadow-lg shadow-emerald-500/10 p-6 sm:p-8 space-y-4">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-sm shadow-sm">
+          <Award size={16} /> Best Answer
         </div>
 
-        <p className="text-green-800 leading-relaxed whitespace-pre-wrap">
+        <p className="text-slate-700 leading-relaxed whitespace-pre-wrap font-medium">
           {bestAnswer.content}
         </p>
 
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3 text-sm text-green-600">
-            <span>{bestAnswer.author?.name}</span>
-            <span className="badge bg-emerald-100 text-emerald-700">
-              {bestAnswer.author?.points || 0} pts
-            </span>
+        <div className="flex items-center justify-between gap-4 flex-wrap pt-4 border-t border-emerald-200/50">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white font-bold text-xs shadow-md">
+              {bestAnswer.author?.name?.[0]?.toUpperCase() || '?'}
+            </div>
+            <div>
+              <div className="text-sm font-bold text-emerald-900">{bestAnswer.author?.name}</div>
+              <div className="text-xs font-bold text-emerald-600">{bestAnswer.author?.points || 0} pts</div>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -655,22 +743,22 @@ export default function QuestionDetailPage() {
                 likingAnswerId === bestAnswer._id ||
                 bestAnswer.author?._id === user?._id
               }
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs transition-all ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 transition-all font-bold text-sm ${
                 bestAnswer.author?._id === user?._id
-                  ? 'bg-green-50 border-green-200 text-green-400 cursor-not-allowed'
-                  : 'bg-green-50 hover:bg-teal-50 border-green-200 text-green-600'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-400 cursor-not-allowed'
+                  : 'bg-white border-emerald-200 text-emerald-600 hover:bg-emerald-100 hover:border-emerald-300 hover:text-emerald-700 shadow-sm'
               }`}
             >
-              <ThumbsUp size={11} /> {bestAnswer.upvotes?.length || 0}
+              <ThumbsUp size={14} /> {bestAnswer.upvotes?.length || 0}
             </button>
 
             {user?._id === bestAnswer.author?._id && (
               <button
                 onClick={() => handleDeleteAnswer(bestAnswer._id)}
                 disabled={deletingAnswerId === bestAnswer._id}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs hover:bg-rose-100"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-rose-200 bg-white text-rose-500 text-sm font-bold hover:bg-rose-50 hover:border-rose-300 transition-all shadow-sm"
               >
-                <Trash2 size={11} />
+                <Trash2 size={14} />
                 {deletingAnswerId === bestAnswer._id ? 'Deleting...' : 'Delete'}
               </button>
             )}
@@ -680,14 +768,20 @@ export default function QuestionDetailPage() {
     )}
 
     {isEssay && (
-      <div className="space-y-4">
-        <h2 className="font-display font-semibold text-green-900 text-lg flex items-center gap-2">
-          <MessageSquare size={18} /> {question.answers?.length || 0} Answers
+      <div className="space-y-5">
+        <h2 className="font-display font-black text-slate-800 text-xl flex items-center gap-2.5">
+          <MessageSquare size={22} className="text-fuchsia-500" /> 
+          {question.answers?.length || 0} Answers
         </h2>
 
         {otherAnswers.length === 0 ? (
-          <div className="card p-5 text-green-600">
-            {bestAnswer ? 'No other answers yet.' : 'No answers yet.'}
+          <div className="bg-white/80 backdrop-blur-sm border border-slate-200/60 rounded-3xl p-8 text-center shadow-lg shadow-slate-200/20">
+            <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mx-auto mb-3">
+               <MessageSquare size={28} className="text-slate-300" />
+            </div>
+            <p className="text-slate-500 font-medium">
+              {bestAnswer ? 'No other answers yet.' : 'Be the first to answer this question!'}
+            </p>
           </div>
         ) : (
           otherAnswers.map((a) => {
@@ -699,39 +793,42 @@ export default function QuestionDetailPage() {
               );
 
             return (
-              <div key={a._id} className="card p-5 space-y-3">
-                <p className="text-green-800 leading-relaxed whitespace-pre-wrap">
+              <div key={a._id} className="bg-white/80 backdrop-blur-sm border border-slate-200/60 rounded-3xl p-6 sm:p-8 shadow-lg shadow-slate-200/20 space-y-4 transition-all hover:shadow-xl hover:shadow-violet-500/5 hover:border-violet-200/60">
+                <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
                   {a.content}
                 </p>
 
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-3 text-sm text-green-500">
-                    <span className="font-medium text-green-700">{a.author?.name}</span>
-                    <span className="badge bg-green-50 text-green-600 border border-green-200 text-xs">
-                      {a.author?.points || 0} pts
-                    </span>
+                <div className="flex items-center justify-between gap-4 flex-wrap pt-4 border-t border-slate-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
+                      {a.author?.name?.[0]?.toUpperCase() || '?'}
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-800">{a.author?.name}</div>
+                      <div className="text-xs font-bold text-violet-600">{a.author?.points || 0} pts</div>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleLikeAnswer(a._id)}
                       disabled={likingAnswerId === a._id || isOwnAnswer}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs transition-all ${
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 transition-all font-bold text-sm shadow-sm ${
                         likedByUser
-                          ? 'bg-teal-50 border-teal-300 text-teal-700'
-                          : 'bg-green-50 hover:bg-teal-50 border-green-200 text-green-600'
-                      } ${isOwnAnswer ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 border-transparent text-white shadow-violet-500/25'
+                          : 'bg-white border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-600 hover:shadow-md'
+                      } ${isOwnAnswer ? 'opacity-50 cursor-not-allowed hidden' : ''}`}
                     >
-                      <ThumbsUp size={11} /> {a.upvotes?.length || 0}
+                      <ThumbsUp size={14} /> {a.upvotes?.length || 0}
                     </button>
 
                     {isOwnAnswer && (
                       <button
                         onClick={() => handleDeleteAnswer(a._id)}
                         disabled={deletingAnswerId === a._id}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs hover:bg-rose-100"
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-rose-200 bg-white text-rose-500 text-sm font-bold hover:bg-rose-50 hover:border-rose-300 transition-all shadow-sm"
                       >
-                        <Trash2 size={11} />
+                        <Trash2 size={14} />
                         {deletingAnswerId === a._id ? 'Deleting...' : 'Delete'}
                       </button>
                     )}
@@ -745,46 +842,48 @@ export default function QuestionDetailPage() {
     )}
 
     {isEssay && canAnswer ? (
-      <div className="card p-5 space-y-3">
-        <h3 className="font-display font-semibold text-green-900">Your Answer</h3>
+      <div className="bg-white/80 backdrop-blur-sm border border-slate-200/60 rounded-3xl p-6 sm:p-8 shadow-xl shadow-fuchsia-500/5 space-y-4 mt-8">
+        <h3 className="font-display font-black text-slate-800 text-lg flex items-center gap-2">
+           <MessageSquare size={20} className="text-fuchsia-500" />
+           Your Answer
+        </h3>
 
         <textarea
-          className="input h-36 resize-none"
-          placeholder="Write a detailed, helpful answer..."
+          className="w-full py-4 px-5 text-base rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 h-40 resize-none font-medium"
+          placeholder="Write a highly detailed, helpful answer..."
           value={answerContent}
           onChange={(e) => setAnswerContent(e.target.value)}
         />
 
-        <p
-          className={`text-sm ${
-            answerContent.trim().length < 50 ? 'text-red-500' : 'text-green-600'
-          }`}
-        >
-          {answerContent.trim().length}/50 characters minimum
-        </p>
+        <div className="flex items-center justify-between px-1">
+          <p className={`text-xs font-bold ${answerContent.trim().length < 50 ? 'text-rose-500' : 'text-emerald-500'}`}>
+            {answerContent.trim().length} / 50 min characters
+          </p>
+        </div>
 
         <button
           onClick={handleAnswer}
           disabled={submitting || !answerContent.trim()}
-          className="btn-primary"
+          className="w-full py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white font-bold shadow-lg shadow-violet-500/25 hover:shadow-xl hover:shadow-violet-500/35 hover:-translate-y-0.5 transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {submitting ? 'Submitting...' : 'Submit Answer (+15 pts)'}
+          {submitting ? 'Submitting...' : 'Post Answer (+15 pts)'}
         </button>
       </div>
     ) : isEssay && user ? (
-      <div className="card p-5 text-center text-green-600">
+      <div className="bg-slate-50 border-2 border-slate-200 rounded-3xl p-6 text-center text-slate-500 font-bold">
         {question.isClosed
           ? 'This question is closed. You cannot add an answer.'
           : question.status !== 'active'
           ? `This question is ${question.status}. You cannot add an answer.`
-          : (question.answers?.length || 0) >= 5
-          ? 'This question already has the maximum of 5 answers.'
+          : (question.answers?.length || 0) >= 10
+          ? 'This question already has the maximum of 10 answers.'
           : 'You cannot answer this question.'}
       </div>
     ) : isEssay ? (
-      <div className="card p-5 text-center text-green-600">
-        <Link to="/login" className="text-teal-600 hover:text-teal-700 font-medium">
-          Login to answer this question
+      <div className="bg-gradient-to-r from-violet-50 to-fuchsia-50 border-2 border-violet-100 rounded-3xl p-6 sm:p-8 text-center">
+        <p className="text-violet-800 font-medium mb-3">Want to share your knowledge?</p>
+        <Link to="/login" className="inline-flex items-center justify-center py-3 px-6 rounded-xl bg-violet-600 text-white font-bold shadow-md shadow-violet-500/20 hover:shadow-lg hover:bg-violet-700 transition-all text-sm">
+          Login to answer
         </Link>
       </div>
     ) : null}

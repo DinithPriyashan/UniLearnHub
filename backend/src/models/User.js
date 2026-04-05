@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
   points: { type: Number, default: 0 },
   badges: [{ name: String, icon: String, earnedAt: { type: Date, default: Date.now } }],
   notifications: [{ message: String, type: String, read: { type: Boolean, default: false }, createdAt: { type: Date, default: Date.now } }],
+  urgentAnswersCount: { type: Number, default: 0 },
   purchasedResources: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resource' }],
   avatar: { type: String, default: '' },
   isActive: { type: Boolean, default: true },

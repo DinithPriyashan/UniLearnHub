@@ -10,6 +10,7 @@ import {
   Trophy,
   MessageCircle,
   HelpCircle,
+  Zap,
 } from 'lucide-react';
 
 export default function NotificationsPage() {
@@ -95,6 +96,8 @@ export default function NotificationsPage() {
         return <MessageCircle className="text-indigo-500 mt-1" size={20} />;
       case 'question':
         return <HelpCircle className="text-purple-500 mt-1" size={20} />;
+      case 'urgent_question':
+        return <Zap className="text-fuchsia-500 mt-1 fill-fuchsia-100" size={20} />;
       default:
         return <Bell className="text-gray-500 mt-1" size={20} />;
     }
@@ -110,17 +113,21 @@ export default function NotificationsPage() {
 
   if (!notifications.length) {
     return (
-      <div className="flex flex-col items-center justify-center text-center min-h-[60vh] px-4">
-        <CheckCircle size={42} className="text-gray-400" />
-        <h2 className="mt-4 text-2xl font-semibold text-gray-700">
-          No Notifications
-        </h2>
-        <p className="text-gray-500 mt-2">
-          You do not have any notifications yet.
-        </p>
+      <div className="flex flex-col items-center justify-center text-center min-h-[60vh] px-4 space-y-6">
+        <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-violet-100 to-fuchsia-100 border border-violet-200 flex items-center justify-center shadow-xl shadow-violet-500/20">
+          <Bell size={40} className="text-violet-400" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-display font-bold text-slate-800">
+            All Caught Up!
+          </h2>
+          <p className="text-slate-500 max-w-sm mx-auto">
+            You don't have any new notifications at the moment.
+          </p>
+        </div>
         <Link
           to="/resources"
-          className="mt-5 px-5 py-2.5 rounded-lg bg-teal-600 text-white font-medium hover:bg-teal-700 transition"
+          className="inline-flex items-center gap-2 px-8 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white font-bold shadow-xl shadow-violet-500/30 hover:shadow-2xl hover:shadow-violet-500/40 transition-all duration-300"
         >
           Browse Resources
         </Link>
@@ -129,15 +136,23 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 min-h-[70vh]">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Notifications</h1>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 min-h-[70vh]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
+            <Bell size={24} className="text-white" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-display font-black text-slate-800 tracking-tight">Notifications</h1>
+            <p className="text-sm font-medium text-slate-500">Stay updated on your activity</p>
+          </div>
+        </div>
 
         <button
           onClick={markAllAsRead}
-          className="px-4 py-2 rounded-lg bg-teal-600 text-white font-medium hover:bg-teal-700 transition"
+          className="px-5 py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-600 font-bold hover:border-violet-300 hover:text-violet-600 hover:shadow-md transition-all shadow-sm"
         >
-          Mark All as Read
+          Mark all as read
         </button>
       </div>
 
@@ -149,38 +164,52 @@ export default function NotificationsPage() {
               markSingleAsRead(n._id);
               if (n.link) navigate(n.link);
             }}
-            className={`flex items-start justify-between gap-4 p-4 rounded-xl border cursor-pointer transition ${
+            className={`group relative flex items-start justify-between gap-4 p-5 rounded-3xl border transition-all duration-300 cursor-pointer ${
               n.read
-                ? 'bg-gray-50 border-gray-200'
-                : 'bg-white border-teal-300 shadow-sm hover:shadow-md'
+                ? 'bg-transparent border-slate-200/60 opacity-70 hover:opacity-100 hover:bg-white hover:shadow-lg hover:shadow-slate-200/30'
+                : 'bg-white/80 backdrop-blur-sm border-violet-200 shadow-xl shadow-violet-500/10 hover:shadow-2xl hover:shadow-violet-500/20 hover:-translate-y-0.5'
             }`}
           >
-            <div className="flex gap-3 flex-1">
-              {getIcon(n.type)}
+            {!n.read && (
+              <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-violet-500 to-fuchsia-500 rounded-l-3xl rounded-r-none" />
+            )}
+            
+            <div className="flex gap-4 flex-1 items-start ml-2">
+              <div className={`mt-0.5 w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                n.read 
+                  ? 'bg-slate-50 border border-slate-100 placeholder-slate-400 opacity-60' 
+                  : n.type === 'urgent_question'
+                  ? 'bg-gradient-to-br from-fuchsia-100 to-rose-100 border border-fuchsia-200 shadow-md shadow-fuchsia-500/20'
+                  : 'bg-gradient-to-br from-violet-50 to-fuchsia-50 border border-violet-100 shadow-md'
+              }`}>
+                {getIcon(n.type)}
+              </div>
 
-              <div className="flex-1">
-                <h3 className="font-semibold text-gray-800">
+              <div className="flex-1 space-y-1">
+                <h3 className={`font-bold ${n.read ? 'text-slate-600' : 'text-slate-800'}`}>
                   {n.title || 'Notification'}
                 </h3>
 
-                <p className="text-sm text-gray-600 mt-1">
+                <p className="text-[15px] text-slate-500 leading-relaxed max-w-2xl">
                   {n.message}
                 </p>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <small className="text-gray-400">
-                    {new Date(n.createdAt).toLocaleString()}
-                  </small>
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-bold text-slate-400">
+                    {new Date(n.createdAt).toLocaleString(undefined, {
+                      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                    })}
+                  </span>
 
                   {n.type && (
-                    <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600 capitalize">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500">
                       {n.type}
                     </span>
                   )}
 
                   {!n.read && (
-                    <span className="text-xs px-2 py-1 rounded-full bg-teal-100 text-teal-700 font-medium">
-                      Unread
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-violet-100 text-violet-700">
+                      New
                     </span>
                   )}
                 </div>
@@ -192,7 +221,7 @@ export default function NotificationsPage() {
                 e.stopPropagation();
                 deleteNotification(n._id);
               }}
-              className="text-red-500 hover:text-red-700 transition mt-1"
+              className="mt-2 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors opacity-0 group-hover:opacity-100"
               title="Delete notification"
             >
               <Trash2 size={16} />
