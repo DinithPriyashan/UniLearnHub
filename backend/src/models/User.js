@@ -10,8 +10,13 @@ const userSchema = new mongoose.Schema({
   year: { type: Number, default: 1 },
   points: { type: Number, default: 0 },
   badges: [{ name: String, icon: String, earnedAt: { type: Date, default: Date.now } }],
-  notifications: [{ message: String, type: String, read: { type: Boolean, default: false }, createdAt: { type: Date, default: Date.now } }],
-  urgentAnswersCount: { type: Number, default: 0 },
+  notifications: [{
+    message: { type: String, required: true },
+    type: { type: String, default: 'other' }, // e.g. 'resource_approved', 'order', etc.
+    link: { type: String, default: '' },
+    read: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now }
+  }],
   purchasedResources: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resource' }],
   avatar: { type: String, default: '' },
   isActive: { type: Boolean, default: true },
