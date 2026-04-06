@@ -7,30 +7,83 @@ import {
   Download, ShoppingBag, Award, Edit3, X, Save,
   Star, Zap, TrendingUp, BookOpen, Crown, Shield,
   ChevronRight, Calendar, Hash, User, Mail, GraduationCap,
-  Sparkles, Trophy, Target, Gift
+  Sparkles, Trophy, Target
 } from 'lucide-react';
 
 const BADGE_CONFIG = {
-  'First Upload': { icon: '📁', color: 'from-blue-400 to-indigo-500', bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700' },
-  'Top Contributor': { icon: '🏆', color: 'from-amber-400 to-orange-500', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700' },
-  'Answer Expert': { icon: '💡', color: 'from-yellow-400 to-amber-500', bg: 'bg-yellow-50', border: 'border-yellow-200', text: 'text-yellow-700' },
-  'Helpful': { icon: '👍', color: 'from-green-400 to-emerald-500', bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-700' },
-  'Verified Uploader': { icon: '✅', color: 'from-emerald-400 to-teal-500', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700' },
+  'First Upload': {
+    icon: '📁',
+    color: 'from-blue-400 to-indigo-500',
+    bg: 'bg-blue-50',
+    border: 'border-blue-200',
+    text: 'text-blue-700',
+  },
+  'Top Contributor': {
+    icon: '🏆',
+    color: 'from-amber-400 to-orange-500',
+    bg: 'bg-amber-50',
+    border: 'border-amber-200',
+    text: 'text-amber-700',
+  },
+  'Answer Expert': {
+    icon: '💡',
+    color: 'from-yellow-400 to-amber-500',
+    bg: 'bg-yellow-50',
+    border: 'border-yellow-200',
+    text: 'text-yellow-700',
+  },
+  Helpful: {
+    icon: '👍',
+    color: 'from-green-400 to-emerald-500',
+    bg: 'bg-green-50',
+    border: 'border-green-200',
+    text: 'text-green-700',
+  },
+  'Verified Uploader': {
+    icon: '✅',
+    color: 'from-emerald-400 to-teal-500',
+    bg: 'bg-emerald-50',
+    border: 'border-emerald-200',
+    text: 'text-emerald-700',
+  },
 };
 
-const LEVEL_TITLES = ['Newcomer', 'Learner', 'Scholar', 'Expert', 'Master', 'Legend', 'Grandmaster'];
+const LEVEL_TITLES = [
+  'Newcomer',
+  'Learner',
+  'Scholar',
+  'Expert',
+  'Master',
+  'Legend',
+  'Grandmaster',
+];
 
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
+
   const [history, setHistory] = useState([]);
   const [editing, setEditing] = useState(false);
   const [activeTab, setActiveTab] = useState('purchases');
-  const [form, setForm] = useState({ name: user?.name || '', faculty: user?.faculty || '', year: user?.year || 1 });
-  const [imageHover, setImageHover] = useState(false);
+  const [form, setForm] = useState({
+    name: user?.name || '',
+    faculty: user?.faculty || '',
+    year: user?.year || 1,
+  });
+
+  useEffect(() => {
+    setForm({
+      name: user?.name || '',
+      faculty: user?.faculty || '',
+      year: user?.year || 1,
+    });
+  }, [user]);
 
   useEffect(() => {
     if (activeTab === 'purchases') {
-      axios.get('/api/cart/history').then(res => setHistory(res.data.transactions)).catch(() => {});
+      axios
+        .get('/api/cart/history')
+        .then((res) => setHistory(res.data.transactions || []))
+        .catch(() => setHistory([]));
     }
   }, [activeTab]);
 
@@ -38,10 +91,12 @@ export default function ProfilePage() {
     e.preventDefault();
     try {
       const res = await axios.put('/api/auth/me', form);
-      setUser(prev => ({ ...prev, ...res.data.user }));
+      setUser((prev) => ({ ...prev, ...res.data.user }));
       setEditing(false);
       toast.success('Profile updated');
-    } catch { toast.error('Update failed'); }
+    } catch {
+      toast.error('Update failed');
+    }
   };
 
   const level = Math.floor((user?.points || 0) / 100) + 1;
@@ -50,9 +105,7 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-[80vh]">
-      {/* Profile Header with Background */}
       <div className="relative overflow-hidden">
-        {/* Decorative Background */}
         <div className="absolute inset-0 bg-gradient-to-br from-emerald-600 via-teal-600 to-green-700" />
         <div className="absolute inset-0">
           <div className="absolute top-0 left-0 w-full h-full opacity-10">
@@ -60,33 +113,33 @@ export default function ProfilePage() {
             <div className="absolute top-20 right-[15%] w-48 h-48 rounded-full bg-white/15 blur-3xl" />
             <div className="absolute bottom-0 left-[40%] w-64 h-32 rounded-full bg-white/10 blur-3xl" />
           </div>
-          {/* Pattern overlay */}
-          <div className="absolute inset-0 opacity-5" style={{
-            backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
-            backgroundSize: '24px 24px'
-          }} />
+          <div
+            className="absolute inset-0 opacity-5"
+            style={{
+              backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)',
+              backgroundSize: '24px 24px',
+            }}
+          />
         </div>
 
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 pt-10 pb-24">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-            {/* Avatar */}
-            <div
-              className="relative group"
-              onMouseEnter={() => setImageHover(true)}
-              onMouseLeave={() => setImageHover(false)}
-            >
-              <div className={`w-24 h-24 sm:w-28 sm:h-28 rounded-2xl flex items-center justify-center text-4xl font-bold text-white shadow-2xl transition-all duration-500 ${
-                user?.role === 'admin'
-                  ? 'bg-gradient-to-br from-amber-400 to-orange-500'
-                  : 'bg-gradient-to-br from-white/20 to-white/5'
-              } backdrop-blur-sm border-2 border-white/20`}>
+            <div className="relative group">
+              <div
+                className={`w-24 h-24 sm:w-28 sm:h-28 rounded-2xl flex items-center justify-center text-4xl font-bold text-white shadow-2xl transition-all duration-500 ${
+                  user?.role === 'admin'
+                    ? 'bg-gradient-to-br from-amber-400 to-orange-500'
+                    : 'bg-gradient-to-br from-white/20 to-white/5'
+                } backdrop-blur-sm border-2 border-white/20`}
+              >
                 {user?.name?.[0]?.toUpperCase()}
               </div>
-              {/* Level badge on avatar */}
+
               <div className="absolute -bottom-2 -right-2 flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-white text-xs font-bold shadow-lg border-2 border-white">
                 <Zap size={10} className="fill-white" />
                 Lv.{level}
               </div>
+
               {user?.role === 'admin' && (
                 <div className="absolute -top-2 -left-2 flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-r from-amber-400 to-yellow-400 shadow-lg border-2 border-white">
                   <Crown size={14} className="text-white fill-white" />
@@ -94,7 +147,6 @@ export default function ProfilePage() {
               )}
             </div>
 
-            {/* User Info */}
             <div className="flex-1 text-white">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-3xl sm:text-4xl font-display font-bold">{user?.name}</h1>
@@ -104,10 +156,12 @@ export default function ProfilePage() {
                   </span>
                 )}
               </div>
+
               <div className="flex items-center gap-2 mt-2 text-white/70">
                 <Mail size={14} />
                 <span className="text-sm">{user?.email}</span>
               </div>
+
               <div className="flex items-center gap-3 mt-3 flex-wrap">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 text-white/90 text-sm font-medium">
                   <GraduationCap size={14} />
@@ -124,7 +178,6 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Edit Button */}
             <button
               onClick={() => setEditing(!editing)}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
@@ -133,55 +186,71 @@ export default function ProfilePage() {
                   : 'bg-white/10 text-white border border-white/20 hover:bg-white/20 backdrop-blur-sm'
               }`}
             >
-              {editing ? <><X size={16} /> Cancel</> : <><Edit3 size={16} /> Edit Profile</>}
+              {editing ? (
+                <>
+                  <X size={16} /> Cancel
+                </>
+              ) : (
+                <>
+                  <Edit3 size={16} /> Edit Profile
+                </>
+              )}
             </button>
           </div>
         </div>
       </div>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 -mt-16 relative z-10 pb-12 space-y-6">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {[
             {
               label: 'Total Points',
               value: user?.points || 0,
               icon: Star,
               gradient: 'from-teal-500 to-emerald-600',
-              bgLight: 'bg-teal-50',
-              iconColor: 'text-teal-500'
             },
             {
               label: 'Current Level',
               value: `Level ${level}`,
-              icon: Zap,
+              icon: Trophy,
               gradient: 'from-amber-500 to-orange-500',
-              bgLight: 'bg-amber-50',
-              iconColor: 'text-amber-500'
             },
             {
               label: 'Badges Earned',
               value: user?.badges?.length || 0,
               icon: Award,
               gradient: 'from-violet-500 to-purple-600',
-              bgLight: 'bg-violet-50',
-              iconColor: 'text-violet-500'
+            },
+            {
+              label: 'Urgent Answers',
+              value: user?.urgentAnswersCount || 0,
+              icon: Zap,
+              gradient: 'from-fuchsia-500 to-rose-500',
             },
           ].map((stat, i) => (
-            <div key={i} className="bg-white rounded-2xl shadow-lg shadow-green-100/50 border border-green-100/60 p-4 sm:p-5 group hover:shadow-xl hover:shadow-green-100/60 transition-all duration-300">
+            <div
+              key={i}
+              className="bg-white rounded-2xl shadow-lg shadow-green-100/50 border border-green-100/60 p-4 sm:p-5 group hover:shadow-xl hover:shadow-green-100/60 transition-all duration-300"
+            >
               <div className="flex items-center justify-between mb-3">
-                <div className={`flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br ${stat.gradient} shadow-md`}>
+                <div
+                  className={`flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br ${stat.gradient} shadow-md`}
+                >
                   <stat.icon size={18} className="text-white" />
                 </div>
-                <TrendingUp size={14} className="text-green-300 group-hover:text-emerald-400 transition-colors" />
+                <TrendingUp
+                  size={14}
+                  className="text-green-300 group-hover:text-emerald-400 transition-colors"
+                />
               </div>
-              <div className="text-2xl sm:text-3xl font-display font-bold text-green-900">{stat.value}</div>
+              <div className="text-2xl sm:text-3xl font-display font-bold text-green-900">
+                {stat.value}
+              </div>
               <div className="text-green-500 text-xs sm:text-sm mt-0.5">{stat.label}</div>
             </div>
           ))}
         </div>
 
-        {/* Level Progress Card */}
         <div className="bg-white rounded-2xl shadow-lg shadow-green-100/50 border border-green-100/60 p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
@@ -198,6 +267,7 @@ export default function ProfilePage() {
               <p className="text-xs text-green-400">points to next level</p>
             </div>
           </div>
+
           <div className="relative">
             <div className="h-3 bg-green-50 rounded-full overflow-hidden border border-green-100">
               <div
@@ -219,7 +289,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Edit Form */}
         {editing && (
           <div className="bg-white rounded-2xl shadow-lg shadow-green-100/50 border border-green-100/60 overflow-hidden">
             <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-green-100">
@@ -228,6 +297,7 @@ export default function ProfilePage() {
                 Edit Profile
               </h3>
             </div>
+
             <form onSubmit={handleUpdate} className="p-5 sm:p-6 space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -237,9 +307,10 @@ export default function ProfilePage() {
                   <input
                     className="w-full px-4 py-3 rounded-xl border border-green-200 bg-green-50/30 text-green-900 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
                     value={form.name}
-                    onChange={e => setForm({ ...form, name: e.target.value })}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
                 </div>
+
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-1.5 text-green-700 text-sm font-medium">
                     <GraduationCap size={13} /> Faculty
@@ -247,10 +318,11 @@ export default function ProfilePage() {
                   <input
                     className="w-full px-4 py-3 rounded-xl border border-green-200 bg-green-50/30 text-green-900 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
                     value={form.faculty}
-                    onChange={e => setForm({ ...form, faculty: e.target.value })}
+                    onChange={(e) => setForm({ ...form, faculty: e.target.value })}
                   />
                 </div>
               </div>
+
               <div className="flex justify-end">
                 <button
                   type="submit"
@@ -264,7 +336,6 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Badges Section */}
         {user?.badges?.length > 0 && (
           <div className="bg-white rounded-2xl shadow-lg shadow-green-100/50 border border-green-100/60 overflow-hidden">
             <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-amber-50/80 to-yellow-50/60 border-b border-amber-100/60">
@@ -280,23 +351,32 @@ export default function ProfilePage() {
                 </span>
               </div>
             </div>
+
             <div className="p-5 sm:p-6">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {user.badges.map((b, i) => {
                   const config = BADGE_CONFIG[b.name] || {
-                    icon: '🎖️', color: 'from-gray-400 to-gray-500',
-                    bg: 'bg-gray-50', border: 'border-gray-200', text: 'text-gray-700'
+                    icon: '🎖️',
+                    color: 'from-gray-400 to-gray-500',
+                    bg: 'bg-gray-50',
+                    border: 'border-gray-200',
+                    text: 'text-gray-700',
                   };
+
                   return (
                     <div
                       key={i}
                       className={`group relative ${config.bg} border ${config.border} rounded-xl p-4 hover:shadow-md transition-all duration-300 cursor-default`}
                     >
                       <div className="flex flex-col items-center text-center gap-2">
-                        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${config.color} flex items-center justify-center text-2xl shadow-md group-hover:scale-110 transition-transform duration-300`}>
+                        <div
+                          className={`w-12 h-12 rounded-xl bg-gradient-to-br ${config.color} flex items-center justify-center text-2xl shadow-md group-hover:scale-110 transition-transform duration-300`}
+                        >
                           {config.icon}
                         </div>
-                        <span className={`font-semibold text-sm ${config.text}`}>{b.name}</span>
+                        <span className={`font-semibold text-sm ${config.text}`}>
+                          {b.name}
+                        </span>
                         {b.earnedAt && (
                           <span className="text-xs text-green-400 flex items-center gap-1">
                             <Calendar size={10} />
@@ -312,14 +392,12 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Tabs Section */}
         <div className="bg-white rounded-2xl shadow-lg shadow-green-100/50 border border-green-100/60 overflow-hidden">
-          {/* Tab Headers */}
           <div className="flex border-b border-green-100">
             {[
               { key: 'purchases', label: 'Purchase History', icon: ShoppingBag },
               { key: 'resources', label: 'My Resources', icon: BookOpen },
-            ].map(tab => (
+            ].map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
@@ -335,7 +413,6 @@ export default function ProfilePage() {
             ))}
           </div>
 
-          {/* Tab Content */}
           <div className="p-5 sm:p-6">
             {activeTab === 'purchases' && (
               <div className="space-y-3">
@@ -346,7 +423,9 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <h3 className="font-semibold text-green-800">No purchases yet</h3>
-                      <p className="text-green-500 text-sm mt-1">Your purchase history will appear here</p>
+                      <p className="text-green-500 text-sm mt-1">
+                        Your purchase history will appear here
+                      </p>
                     </div>
                     <Link
                       to="/resources"
@@ -357,7 +436,7 @@ export default function ProfilePage() {
                     </Link>
                   </div>
                 ) : (
-                  history.map((tx, i) => (
+                  history.map((tx) => (
                     <div
                       key={tx._id}
                       className="group flex items-center justify-between p-4 rounded-xl border border-green-100 hover:border-emerald-200 hover:shadow-md hover:shadow-emerald-50/50 transition-all duration-300 bg-white"
@@ -373,7 +452,9 @@ export default function ProfilePage() {
                           <div className="flex items-center gap-3 mt-1">
                             <span className="flex items-center gap-1 text-xs text-green-400">
                               <Hash size={10} />
-                              <span className="font-mono">{tx.transactionId?.slice(0, 12)}...</span>
+                              <span className="font-mono">
+                                {tx.transactionId?.slice(0, 12)}...
+                              </span>
                             </span>
                             <span className="flex items-center gap-1 text-xs text-green-400">
                               <Calendar size={10} />
@@ -382,6 +463,7 @@ export default function ProfilePage() {
                           </div>
                         </div>
                       </div>
+
                       <div className="text-right space-y-1.5">
                         <div className="font-bold text-green-800 text-lg">LKR {tx.amount}</div>
                         {tx.resource?.fileUrl && (
@@ -411,7 +493,9 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <h3 className="font-semibold text-green-800">No resources yet</h3>
-                      <p className="text-green-500 text-sm mt-1">Resources you purchase will appear here</p>
+                      <p className="text-green-500 text-sm mt-1">
+                        Resources you purchase will appear here
+                      </p>
                     </div>
                     <Link
                       to="/resources"
@@ -422,7 +506,7 @@ export default function ProfilePage() {
                     </Link>
                   </div>
                 ) : (
-                  user.purchasedResources.map((r, i) => (
+                  user.purchasedResources.map((r) => (
                     <Link
                       key={r._id || r}
                       to={`/resources/${r._id || r}`}
@@ -442,12 +526,17 @@ export default function ProfilePage() {
                                 {r.module}
                               </span>
                               <span className="text-green-300 text-xs">·</span>
-                              <span className="text-green-500 text-xs capitalize">{r.type?.replace('_', ' ')}</span>
+                              <span className="text-green-500 text-xs capitalize">
+                                {r.type?.replace('_', ' ')}
+                              </span>
                             </div>
                           )}
                         </div>
                       </div>
-                      <ChevronRight size={18} className="text-green-300 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all" />
+                      <ChevronRight
+                        size={18}
+                        className="text-green-300 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all"
+                      />
                     </Link>
                   ))
                 )}

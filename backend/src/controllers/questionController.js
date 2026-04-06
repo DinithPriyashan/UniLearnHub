@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Question = require('../models/Question');
 const User = require('../models/User');
+const { notifyNewQandA, createNotification } = require('./notificationController');
 
 // =========================
 // Helpers
@@ -11,7 +12,15 @@ const isValidModuleCode = (module = '') => MODULE_REGEX.test(module.trim());
 
 const normalizeMcqOptions = (options = []) => {
   if (!Array.isArray(options)) return [];
-  return options.map((opt) => ({ text: String(opt || '').trim() })).filter((opt) => opt.text);
+
+  return options
+    .map((opt) => {
+      if (typeof opt === 'object' && opt !== null) {
+        return { text: String(opt.text || '').trim() };
+      }
+      return { text: String(opt || '').trim() };
+    })
+    .filter((opt) => opt.text);
 };
 
 const validateQuestionPayload = ({
@@ -39,11 +48,11 @@ const validateQuestionPayload = ({
     return 'Module must be exactly 6 characters and start with a capital letter (example: IT3030)';
   }
 
-  if (!['essay', 'mcq'].includes(questionType)) {
-    return 'Question type must be either essay or mcq';
+  if (!['essay', 'mcq', 'multiple_choice_question'].includes(questionType)) {
+    return 'Question type must be either essay, mcq, or multiple_choice_question';
   }
 
-  if (questionType === 'mcq') {
+  if (questionType === 'mcq' || questionType === 'multiple_choice_question') {
     const cleanOptions = normalizeMcqOptions(mcqOptions);
 
     if (cleanOptions.length !== 4) {
@@ -55,7 +64,10 @@ const validateQuestionPayload = ({
       return 'All MCQ options are required';
     }
 
-    const uniqueTexts = new Set(cleanOptions.map((opt) => opt.text.toLowerCase()));
+    const uniqueTexts = new Set(
+      cleanOptions.map((opt) => opt.text.toLowerCase())
+    );
+
     if (uniqueTexts.size !== 4) {
       return 'MCQ options must be different from each other';
     }
@@ -92,11 +104,17 @@ const findSimilarQuestions = async (title = '') => {
 // =========================
 // Helper: award best answer points safely
 // =========================
-const rewardBestAnswerIfChanged = async (question, previousBestAnswerId, newBestAnswer) => {
+const rewardBestAnswerIfChanged = async (
+  question,
+  previousBestAnswerId,
+  newBestAnswer
+) => {
   if (!newBestAnswer) return;
 
   const newBestId = newBestAnswer._id.toString();
-  const oldBestId = previousBestAnswerId ? previousBestAnswerId.toString() : null;
+  const oldBestId = previousBestAnswerId
+    ? previousBestAnswerId.toString()
+    : null;
 
   if (oldBestId === newBestId) return;
 
@@ -109,6 +127,23 @@ const rewardBestAnswerIfChanged = async (question, previousBestAnswerId, newBest
         earnedAt: new Date(),
       },
     },
+  });
+
+  await createNotification({
+    userId: newBestAnswer.author,
+    title: 'Best Answer Selected',
+    message:
+      'Your answer has been selected as the best answer automatically. You earned 25 points and received a Best Answer badge.',
+    type: 'success',
+    link: `/questions/${question._id}`,
+  });
+
+  await createNotification({
+    userId: newBestAnswer.author,
+    title: 'Points Earned',
+    message: 'You earned 25 points for getting the best answer.',
+    type: 'points',
+    link: `/questions/${question._id}`,
   });
 };
 
@@ -181,7 +216,7 @@ exports.getQuestions = async (req, res) => {
       filter.year = Number(year);
     }
 
-    if (questionType && ['essay', 'mcq'].includes(questionType)) {
+    if (questionType && ['essay', 'mcq', 'multiple_choice_question'].includes(questionType)) {
       filter.questionType = questionType;
     }
 
@@ -259,6 +294,7 @@ exports.getQuestion = async (req, res) => {
 // =========================
 // Create question with duplicate check
 // =========================
+
 exports.createQuestion = async (req, res) => {
   try {
     const {
@@ -270,6 +306,7 @@ exports.createQuestion = async (req, res) => {
       moduleTags,
       questionType,
       mcqOptions,
+      isUrgent,
     } = req.body;
 
     const validationError = validateQuestionPayload({
@@ -278,11 +315,17 @@ exports.createQuestion = async (req, res) => {
       module,
       questionType,
       mcqOptions,
-      minTitle: 10,
-      minContent: 20,
     });
 
     if (validationError) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Question Submission Failed',
+        message: validationError,
+        type: 'error',
+        link: '/ask-question',
+      });
+
       return res.status(400).json({
         success: false,
         message: validationError,
@@ -291,16 +334,10 @@ exports.createQuestion = async (req, res) => {
 
     const similar = await findSimilarQuestions(title);
 
-    if (similar.length > 0) {
-      return res.status(200).json({
-        success: true,
-        hasSimilar: true,
-        similar,
-        message: 'Similar questions found. Consider checking them first.',
-      });
-    }
-
-    const cleanOptions = questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
+    const cleanOptions =
+      questionType === 'mcq' || questionType === 'multiple_choice_question'
+        ? normalizeMcqOptions(mcqOptions)
+        : [];
 
     const question = await Question.create({
       title: title.trim(),
@@ -310,13 +347,36 @@ exports.createQuestion = async (req, res) => {
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
       questionType,
+      isUrgent: Boolean(isUrgent),
       mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
     });
 
-    await User.findByIdAndUpdate(req.user._id, {
-      $inc: { points: 5 },
+    await User.findByIdAndUpdate(req.user._id, { $inc: { points: 5 } });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Posted Successfully',
+      message: 'Your question was posted successfully. You earned 5 points.',
+      type: 'success',
+      link: `/questions/${question._id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 5 points for posting a new question.',
+      type: 'points',
+      link: `/questions/${question._id}`,
+    });
+
+    await notifyNewQandA({
+      title: isUrgent ? 'Urgent Question' : 'New Question Posted',
+      message: `${req.user.name} posted a new ${isUrgent ? 'urgent ' : ''}question in ${module.trim().toUpperCase()}.`,
+      senderId: req.user._id,
+      type: isUrgent ? 'urgent_question' : 'question',
+      link: `/questions/${question._id}`,
     });
 
     const populatedQuestion = await Question.findById(question._id).populate(
@@ -330,13 +390,20 @@ exports.createQuestion = async (req, res) => {
       question: populatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Submission Failed',
+      message: err.message || 'Failed to create question',
+      type: 'error',
+      link: '/ask-question',
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to create question',
     });
   }
 };
-
 // =========================
 // Force create question
 // =========================
@@ -351,6 +418,7 @@ exports.forceCreateQuestion = async (req, res) => {
       moduleTags,
       questionType,
       mcqOptions,
+      isUrgent,
     } = req.body;
 
     const validationError = validateQuestionPayload({
@@ -364,6 +432,14 @@ exports.forceCreateQuestion = async (req, res) => {
     });
 
     if (validationError) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Question Submission Failed',
+        message: validationError,
+        type: 'error',
+        link: '/ask-question',
+      });
+
       return res.status(400).json({
         success: false,
         message: validationError,
@@ -371,7 +447,11 @@ exports.forceCreateQuestion = async (req, res) => {
     }
 
     const similar = await findSimilarQuestions(title);
-    const cleanOptions = questionType === 'mcq' ? normalizeMcqOptions(mcqOptions) : [];
+
+    const cleanOptions =
+      questionType === 'mcq' || questionType === 'multiple_choice_question'
+        ? normalizeMcqOptions(mcqOptions)
+        : [];
 
     const question = await Question.create({
       title: title.trim(),
@@ -381,6 +461,7 @@ exports.forceCreateQuestion = async (req, res) => {
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
       questionType,
+      isUrgent: Boolean(isUrgent),
       mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
@@ -388,6 +469,30 @@ exports.forceCreateQuestion = async (req, res) => {
 
     await User.findByIdAndUpdate(req.user._id, {
       $inc: { points: 5 },
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Posted Successfully',
+      message: 'Your question was posted successfully. You earned 5 points.',
+      type: 'success',
+      link: `/questions/${question._id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 5 points for posting a new question.',
+      type: 'points',
+      link: `/questions/${question._id}`,
+    });
+
+    await notifyNewQandA({
+      title: isUrgent ? 'Urgent Question' : 'New Question Posted',
+      message: `${req.user.name || 'A user'} posted a new ${isUrgent ? 'urgent ' : ''}question in ${module.trim().toUpperCase()}.`,
+      senderId: req.user._id,
+      type: isUrgent ? 'urgent_question' : 'question',
+      link: `/questions/${question._id}`,
     });
 
     const populatedQuestion = await Question.findById(question._id).populate(
@@ -401,6 +506,14 @@ exports.forceCreateQuestion = async (req, res) => {
       question: populatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'Question Submission Failed',
+      message: err.message || 'Failed to force create question',
+      type: 'error',
+      link: '/ask-question',
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to force create question',
@@ -460,29 +573,69 @@ exports.addAnswer = async (req, res) => {
     const { content } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'Invalid question ID',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Invalid question ID',
       });
     }
 
-    const question = await Question.findById(req.params.id);
+    const question = await Question.findById(req.params.id).populate(
+      'author',
+      'name'
+    );
 
     if (!question) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'Question not found',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(404).json({
         success: false,
         message: 'Question not found',
       });
     }
 
-    if (question.questionType === 'mcq') {
+    if (
+      question.questionType === 'mcq' ||
+      question.questionType === 'multiple_choice_question'
+    ) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message:
+          'MCQ questions do not accept long text answers. Please select one option.',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
-        message: 'MCQ questions do not accept long text answers. Please select one option.',
+        message:
+          'MCQ questions do not accept long text answers. Please select one option.',
       });
     }
 
     if (!content || content.trim().length < 50) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'Answer must be at least 50 characters',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Answer must be at least 50 characters',
@@ -490,6 +643,14 @@ exports.addAnswer = async (req, res) => {
     }
 
     if (question.isClosed) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'This question is closed',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This question is closed',
@@ -497,6 +658,14 @@ exports.addAnswer = async (req, res) => {
     }
 
     if (question.status !== 'active') {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'This question is not available for answering',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This question is not available for answering',
@@ -504,6 +673,14 @@ exports.addAnswer = async (req, res) => {
     }
 
     if (question.answers.length >= 5) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'Answer Submission Failed',
+        message: 'This question already has the maximum of 5 answers',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This question already has the maximum of 5 answers',
@@ -516,11 +693,60 @@ exports.addAnswer = async (req, res) => {
     });
 
     await recalculateBestAnswer(question);
+    
+    let bonusPoints = 0;
+    let rankUpdate = {};
+    if (question.isUrgent) {
+      bonusPoints = 10;
+      rankUpdate = { $inc: { urgentAnswersCount: 1 } };
+      if (question.answers.length >= 5) {
+        question.isUrgent = false;
+        await createNotification({
+          userId: question.author._id || question.author,
+          title: 'Urgent Goal Reached',
+          message: 'Your urgent question has received maximum answers and is no longer marked urgent.',
+          type: 'question',
+          link: `/questions/${question._id}`
+        });
+      }
+    }
+    
     await question.save();
 
     await User.findByIdAndUpdate(req.user._id, {
-      $inc: { points: 15 },
+      $inc: { points: 15 + bonusPoints },
+      ...rankUpdate
     });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Answer Submitted Successfully',
+      message: bonusPoints > 0 
+        ? `Your answer was added successfully. You earned 15 points + ${bonusPoints} urgent bonus!`
+        : 'Your answer was added successfully. You earned 15 points.',
+      type: 'success',
+      link: `/questions/${req.params.id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: bonusPoints > 0 
+        ? `You earned 15 points + ${bonusPoints} bonus points for answering an urgent question.`
+        : 'You earned 15 points for submitting an answer.',
+      type: 'points',
+      link: `/questions/${req.params.id}`,
+    });
+
+    if (question.author && question.author._id.toString() !== req.user._id.toString()) {
+      await createNotification({
+        userId: question.author._id,
+        title: 'New Answer Received',
+        message: `${req.user.name || 'A user'} answered your question.`,
+        type: 'answer',
+        link: `/questions/${req.params.id}`,
+      });
+    }
 
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
@@ -534,6 +760,14 @@ exports.addAnswer = async (req, res) => {
       question: updatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'Answer Submission Failed',
+      message: err.message || 'Failed to add answer',
+      type: 'error',
+      link: `/questions/${req.params.id}`,
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to add answer',
@@ -546,52 +780,231 @@ exports.addAnswer = async (req, res) => {
 // =========================
 exports.submitMcqAnswer = async (req, res) => {
   try {
-    const { selectedOption } = req.body;
+    const { selectedOptions = [] } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Invalid question ID',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(400).json({
         success: false,
         message: 'Invalid question ID',
       });
     }
 
-    const question = await Question.findById(req.params.id);
+    const question = await Question.findById(req.params.id).populate(
+      'author',
+      'name'
+    );
 
     if (!question) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Question not found',
+        type: 'error',
+        link: '/questions',
+      });
+
       return res.status(404).json({
         success: false,
         message: 'Question not found',
       });
     }
 
-    if (question.questionType !== 'mcq') {
+    if (
+      question.questionType !== 'mcq' &&
+      question.questionType !== 'multiple_choice_question'
+    ) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'This is not an MCQ question',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
         message: 'This is not an MCQ question',
       });
     }
 
-    if (![0, 1, 2, 3].includes(Number(selectedOption))) {
+    if (!Array.isArray(selectedOptions) || selectedOptions.length < 1) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Please select at least one answer',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
       return res.status(400).json({
         success: false,
-        message: 'Please select one valid option',
+        message: 'Please select at least one answer',
       });
     }
 
-    const existingResponse = question.mcqResponses.find(
+    const validOptionTexts = (question.mcqOptions || []).map((opt) => opt.text);
+
+    const cleanedSelections = selectedOptions
+      .map((opt) => String(opt).trim())
+      .filter((opt) => validOptionTexts.includes(opt));
+
+    if (cleanedSelections.length < 1) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Selected answers are invalid',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
+      return res.status(400).json({
+        success: false,
+        message: 'Selected answers are invalid',
+      });
+    }
+
+    if (question.questionType === 'mcq' && cleanedSelections.length !== 1) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'Please select only one answer for MCQ questions',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
+      return res.status(400).json({
+        success: false,
+        message: 'Please select only one answer for MCQ questions',
+      });
+    }
+
+    if (question.questionType === 'multiple_choice_question') {
+      const uniqueSelections = new Set(
+        cleanedSelections.map((opt) => opt.toLowerCase())
+      );
+
+      if (uniqueSelections.size !== cleanedSelections.length) {
+        await createNotification({
+          userId: req.user._id,
+          title: 'MCQ Submission Failed',
+          message: 'Duplicate selected answers are not allowed',
+          type: 'error',
+          link: `/questions/${req.params.id}`,
+        });
+
+        return res.status(400).json({
+          success: false,
+          message: 'Duplicate selected answers are not allowed',
+        });
+      }
+    }
+
+    const alreadyAnswered = question.mcqResponses.find(
       (r) => r.user.toString() === req.user._id.toString()
     );
 
-    if (existingResponse) {
-      existingResponse.selectedOption = Number(selectedOption);
-    } else {
-      question.mcqResponses.push({
-        user: req.user._id,
-        selectedOption: Number(selectedOption),
+    if (alreadyAnswered) {
+      await createNotification({
+        userId: req.user._id,
+        title: 'MCQ Submission Failed',
+        message: 'You have already answered this question. Only one submission is allowed.',
+        type: 'error',
+        link: `/questions/${req.params.id}`,
+      });
+
+      return res.status(400).json({
+        success: false,
+        message: 'You have already answered this question. Only one submission is allowed.',
       });
     }
 
+    if (question.questionType === 'mcq') {
+      question.mcqResponses.push({
+        user: req.user._id,
+        selectedOption: cleanedSelections[0],
+        selectedOptions: [],
+      });
+    } else {
+      question.mcqResponses.push({
+        user: req.user._id,
+        selectedOption: null,
+        selectedOptions: cleanedSelections,
+      });
+    }
+
+    let bonusPoints = 0;
+    let rankUpdate = {};
+    if (question.isUrgent) {
+      bonusPoints = 10;
+      rankUpdate = { $inc: { urgentAnswersCount: 1 } };
+      if (question.mcqResponses.length >= 10) {
+        question.isUrgent = false;
+        await createNotification({
+          userId: question.author._id || question.author,
+          title: 'Urgent Goal Reached',
+          message: 'Your urgent question has received maximum answers and is no longer marked urgent.',
+          type: 'question',
+          link: `/questions/${question._id}`
+        });
+      }
+    }
+
     await question.save();
+
+    let points = 5 + bonusPoints;
+
+    const correctAnswers = (question.mcqOptions || [])
+      .filter((opt) => opt.correct)
+      .map((opt) => opt.text);
+
+    const isCorrect =
+      cleanedSelections.every((opt) => correctAnswers.includes(opt)) &&
+      cleanedSelections.length === correctAnswers.length;
+
+    if (isCorrect) {
+      points += 5;
+    }
+
+    await User.findByIdAndUpdate(req.user._id, {
+      $inc: { points },
+      ...rankUpdate
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: isCorrect ? 'Correct Answer Submitted' : 'Answer Submitted Successfully',
+      message: isCorrect
+        ? `Correct! Your answer was submitted successfully. You earned ${points} points (including any bonus).`
+        : `Your answer was submitted successfully. You earned ${points} points (including any bonus).`,
+      type: isCorrect ? 'success' : 'answer',
+      link: `/questions/${req.params.id}`,
+    });
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: `You earned ${points} points for answering an MCQ question.`,
+      type: 'points',
+      link: `/questions/${req.params.id}`,
+    });
+
+    if (question.author && question.author._id.toString() !== req.user._id.toString()) {
+      await createNotification({
+        userId: question.author._id,
+        title: 'New MCQ Response Received',
+        message: `${req.user.name || 'A user'} submitted an answer to your question.`,
+        type: 'answer',
+        link: `/questions/${req.params.id}`,
+      });
+    }
 
     const updatedQuestion = await Question.findById(req.params.id)
       .populate('author', 'name points badges faculty year role')
@@ -601,10 +1014,20 @@ exports.submitMcqAnswer = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'MCQ answer submitted successfully',
+      message: isCorrect
+        ? `Correct! +${points} points`
+        : `Answer submitted successfully! +${points} points`,
       question: updatedQuestion,
     });
   } catch (err) {
+    await createNotification({
+      userId: req.user._id,
+      title: 'MCQ Submission Failed',
+      message: err.message || 'Failed to submit MCQ answer',
+      type: 'error',
+      link: `/questions/${req.params.id}`,
+    });
+
     res.status(500).json({
       success: false,
       message: err.message || 'Failed to submit MCQ answer',
@@ -912,5 +1335,38 @@ exports.reportQuestion = async (req, res) => {
       success: false,
       message: err.message || 'Failed to report question',
     });
+  }
+};
+
+// =========================
+// Toggle Urgent status
+// =========================
+exports.toggleUrgent = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid question ID' });
+    }
+    const question = await Question.findById(id);
+    if (!question) {
+      return res.status(404).json({ success: false, message: 'Question not found' });
+    }
+    if (question.author.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Only the question owner can toggle urgent status' });
+    }
+    
+    const isMcq = question.questionType === 'mcq' || question.questionType === 'multiple_choice_question';
+    if (!isMcq && question.answers.length >= 5 && !question.isUrgent) {
+       return res.status(400).json({ success: false, message: 'Cannot mark urgent because maximum answers reached' });
+    }
+    if (isMcq && question.mcqResponses.length >= 10 && !question.isUrgent) {
+       return res.status(400).json({ success: false, message: 'Cannot mark urgent because maximum answers reached' });
+    }
+    
+    question.isUrgent = !question.isUrgent;
+    await question.save();
+    res.json({ success: true, isUrgent: question.isUrgent, message: question.isUrgent ? 'Marked as urgent' : 'Urgent mark removed' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to toggle urgent' });
   }
 };
