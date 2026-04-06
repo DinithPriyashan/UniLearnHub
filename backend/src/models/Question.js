@@ -98,6 +98,8 @@ const questionSchema = new mongoose.Schema(
       enum: ['active', 'reported', 'resolved', 'deleted'],
       default: 'active',
     },
+    reports: { type: [reportSchema], default: [] },
+    moderation: { type: moderationSchema, default: {} },
     isClosed: { type: Boolean, default: false },
     isUrgent: { type: Boolean, default: false },
     similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
