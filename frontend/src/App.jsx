@@ -9,12 +9,14 @@ import ResourceDetailPage from './pages/ResourceDetailPage';
 import UploadPage from './pages/UploadPage';
 import QuestionsPage from './pages/QuestionsPage';
 import QuestionDetailPage from './pages/QuestionDetailPage';
+import DiscussionsPage from './pages/DiscussionsPage';
 import AskQuestionPage from './pages/AskQuestionPage';
 import SearchPage from './pages/SearchPage';
 import CartPage from './pages/CartPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminPage from './pages/AdminPage';
 import LeaderboardPage from './pages/LeaderboardPage';
+import NotificationsPage from './pages/NotificationsPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 const ProtectedRoute = ({ children }) => {
@@ -40,11 +42,13 @@ function AppRoutes() {
         <Route path="resources/:id" element={<ResourceDetailPage />} />
         <Route path="questions" element={<QuestionsPage />} />
         <Route path="questions/:id" element={<QuestionDetailPage />} />
+        <Route path="discussions" element={<ProtectedRoute><DiscussionsPage /></ProtectedRoute>} />
         <Route path="search" element={<SearchPage />} />
         <Route path="leaderboard" element={<LeaderboardPage />} />
         <Route path="upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
         <Route path="ask" element={<ProtectedRoute><AskQuestionPage /></ProtectedRoute>} />
         <Route path="cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
         <Route path="*" element={<NotFoundPage />} />
