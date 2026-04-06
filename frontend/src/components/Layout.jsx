@@ -51,6 +51,7 @@ export default function Layout() {
     { to: '/', label: 'Home', icon: Home },
     { to: '/resources', label: 'Resources', icon: BookOpen },
     { to: '/questions', label: 'Q&A', icon: MessageSquare },
+    { to: '/discussions', label: 'Discussions', icon: Users },
     { to: '/search', label: 'Search', icon: Search },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   ];
