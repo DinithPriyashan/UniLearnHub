@@ -1,229 +1,57 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import axios from 'axios';
 import {
   BookOpen, Search, MessageSquare, Upload, ShoppingCart,
   Shield, Trophy, Bell, Menu, X, LogOut, Home, BookMarked,
-  Lock, Sparkles, ChevronRight, Heart, Star, Zap,
-  GraduationCap, Users, Award, Globe, Trash2, CheckCheck,
-  Info, ThumbsUp, Package, AlertCircle
+  Lock, Sparkles, ChevronRight, Heart, Star,
+  GraduationCap, Users, Globe, Award
 } from 'lucide-react';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// Helper Functions
-// ═══════════════════════════════════════════════════════════════════════════
-
-const timeAgo = (date) => {
-  const s = Math.floor((Date.now() - new Date(date)) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-};
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Notification Icon Component
-// ═══════════════════════════════════════════════════════════════════════════
-
-function NotifIcon({ type }) {
-  const iconMap = {
-    resource_approved: <CheckCheck size={14} className="text-emerald-500" />,
-    resource_rejected: <X size={14} className="text-rose-500" />,
-    resource_verified: <Star size={14} className="text-amber-500" />,
-    answer_received: <MessageSquare size={14} className="text-teal-500" />,
-    best_answer: <Award size={14} className="text-amber-500" />,
-    upvote: <ThumbsUp size={14} className="text-teal-400" />,
-    purchase: <Package size={14} className="text-emerald-500" />,
-    badge: <Award size={14} className="text-amber-400" />,
-    system: <Info size={14} className="text-teal-400" />,
-  };
-  return iconMap[type] || iconMap.system;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Notification Dropdown Component
-// ═══════════════════════════════════════════════════════════════════════════
-
-function NotificationDropdown({ onClose }) {
-  const {
-    notifications = [],
-    unreadCount = 0,
-    markOneRead,
-    markAllRead,
-    deleteNotification,
-    clearAllNotifications,
-  } = useAuth();
-  const navigate = useNavigate();
-
-  const handleNotificationClick = async (n) => {
-    if (!n.read) await markOneRead?.(n._id);
-    if (n.link) {
-      navigate(n.link);
-      onClose();
-    }
-  };
-
-  return (
-    <div
-      className="absolute right-0 top-full mt-2 w-80 bg-gray-800/98 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl shadow-black/40 overflow-hidden z-50 animate-slide-down"
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-white/5 bg-gradient-to-r from-teal-500/10 to-emerald-500/10">
-        <div className="flex items-center gap-2">
-          <Bell size={15} className="text-teal-400" />
-          <span className="font-medium text-white text-sm">Notifications</span>
-          {unreadCount > 0 && (
-            <span className="px-2 py-0.5 bg-teal-500 text-white text-xs rounded-full font-bold">
-              {unreadCount}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {unreadCount > 0 && (
-            <button
-              onClick={markAllRead}
-              className="text-xs text-teal-400 hover:text-teal-300 font-medium transition-colors"
-              title="Mark all as read"
-            >
-              Mark all read
-            </button>
-          )}
-          {notifications.length > 0 && (
-            <button
-              onClick={clearAllNotifications}
-              className="text-xs text-rose-400 hover:text-rose-300 transition-colors"
-              title="Clear all"
-            >
-              Clear all
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* List */}
-      <div className="max-h-80 overflow-y-auto">
-        {notifications.length === 0 ? (
-          <div className="text-center py-12 px-4 space-y-3">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-teal-500/10 to-emerald-500/10 flex items-center justify-center">
-              <Bell size={28} className="text-teal-400/40" />
-            </div>
-            <p className="text-gray-400 text-sm font-medium">No notifications yet</p>
-            <p className="text-gray-500 text-xs leading-relaxed">
-              You'll be notified about resource approvals,
-              <br />
-              answers, and more
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-white/5">
-            {notifications.map((n, idx) => (
-              <div
-                key={n._id || idx}
-                onClick={() => handleNotificationClick(n)}
-                className={`group flex items-start gap-3 px-4 py-3 cursor-pointer transition-all hover:bg-white/5 ${
-                  !n.read ? 'bg-teal-500/5' : ''
-                }`}
-              >
-                {/* Type icon */}
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                    n.read
-                      ? 'bg-white/5'
-                      : 'bg-gradient-to-br from-teal-500/20 to-emerald-500/20 border border-teal-500/30'
-                  }`}
-                >
-                  <NotifIcon type={n.type} />
-                </div>
-
-                {/* Message */}
-                <div className="flex-1 min-w-0">
-                  <p
-                    className={`text-xs leading-relaxed ${
-                      n.read ? 'text-gray-400' : 'text-gray-200 font-medium'
-                    }`}
-                  >
-                    {n.message}
-                  </p>
-                  <p className="text-gray-500 text-xs mt-1">
-                    {timeAgo(n.createdAt)}
-                  </p>
-                </div>
-
-                {/* Unread dot + delete */}
-                <div className="flex flex-col items-center gap-2 shrink-0">
-                  {!n.read && (
-                    <div className="w-2 h-2 bg-teal-400 rounded-full shadow-sm shadow-teal-400/50" />
-                  )}
-                  <button
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      await deleteNotification?.(n._id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-rose-400 transition-all p-1 rounded hover:bg-rose-500/10"
-                    title="Delete"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Main Layout Component
-// ═══════════════════════════════════════════════════════════════════════════
-
 export default function Layout() {
-  const { user, logout, cart, unreadCount = 0 } = useAuth();
+  const { user, logout, cart } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  
+
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  
-  const notifRef = useRef(null);
-  const profileRef = useRef(null);
 
-  // Track scroll for navbar effect
+  useEffect(() => {
+    const fetchUnread = async () => {
+      try {
+        const res = await axios.get('/api/notifications/unread-count');
+        setUnreadCount(res.data.count || 0);
+      } catch (err) {
+        console.error('Failed to fetch unread notifications', err);
+      }
+    };
+
+    if (user) {
+      fetchUnread();
+      const interval = setInterval(fetchUnread, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
+
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close dropdowns on route change
   useEffect(() => {
     setMobileOpen(false);
     setProfileOpen(false);
-    setNotifOpen(false);
   }, [location.pathname]);
-
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target)) {
-        setNotifOpen(false);
-      }
-      if (profileRef.current && !profileRef.current.contains(e.target)) {
-        setProfileOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const navLinks = [
     { to: '/', label: 'Home', icon: Home },
     { to: '/resources', label: 'Resources', icon: BookOpen },
     { to: '/questions', label: 'Q&A', icon: MessageSquare },
+    { to: '/discussions', label: 'Discussions', icon: Users },
     { to: '/search', label: 'Search', icon: Search },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   ];
@@ -255,28 +83,22 @@ export default function Layout() {
           from { opacity: 0; }
           to { opacity: 1; }
         }
-        @keyframes pulse-ring {
-          0% { transform: scale(1); opacity: 1; }
-          100% { transform: scale(2); opacity: 0; }
-        }
-        .animate-gradient { 
-          background-size: 200% 200%; 
-          animation: gradient-shift 8s ease infinite; 
+        .animate-gradient {
+          background-size: 200% 200%;
+          animation: gradient-shift 8s ease infinite;
         }
         .animate-slide-down { animation: slide-down 0.3s ease-out; }
         .animate-slide-up { animation: slide-up 0.3s ease-out; }
         .animate-fade-in { animation: fade-in 0.2s ease-out; }
       `}</style>
 
-      <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-50/30 to-white">
-        {/* ══════════ ADMIN BANNER ══════════ */}
+      <div className="min-h-screen flex flex-col bg-gradient-to-b from-green-50/30 to-white">
         {user?.role === 'admin' && (
           <div className="relative overflow-hidden bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 animate-gradient">
             <div
               className="absolute inset-0 opacity-10"
               style={{
-                backgroundImage:
-                  'radial-gradient(circle, #fff 1px, transparent 1px)',
+                backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)',
                 backgroundSize: '16px 16px',
               }}
             />
@@ -305,7 +127,6 @@ export default function Layout() {
           </div>
         )}
 
-        {/* ══════════ NAVBAR ══════════ */}
         <nav
           className={`sticky top-0 z-50 transition-all duration-500 ${
             scrolled
@@ -313,12 +134,10 @@ export default function Layout() {
               : 'bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 border-b border-white/5'
           }`}
         >
-          {/* Gradient accent line */}
           <div className="h-[2px] w-full bg-gradient-to-r from-teal-500 via-emerald-400 to-cyan-500 animate-gradient opacity-80" />
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div className="h-16 flex items-center justify-between gap-4">
-              {/* ── Logo ── */}
               <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
                 <div className="relative">
                   <div className="w-9 h-9 bg-gradient-to-br from-teal-400 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-teal-500/30 group-hover:shadow-teal-500/50 group-hover:scale-110 transition-all duration-300">
@@ -339,7 +158,6 @@ export default function Layout() {
                 </div>
               </Link>
 
-              {/* ── Desktop Nav Links ── */}
               <div className="hidden md:flex items-center gap-1">
                 {navLinks.map(({ to, label, icon: Icon }) => (
                   <Link
@@ -352,27 +170,23 @@ export default function Layout() {
                     }`}
                   >
                     {isActive(to) && (
-                      <>
-                        <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-teal-500/20 to-emerald-500/20 border border-teal-500/30" />
-                        <div className="absolute -bottom-[9px] left-1/2 -translate-x-1/2 w-8 h-[2px] rounded-full bg-gradient-to-r from-teal-400 to-emerald-400" />
-                      </>
+                      <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-teal-500/20 to-emerald-500/20 border border-teal-500/30" />
+                    )}
+                    {isActive(to) && (
+                      <div className="absolute -bottom-[9px] left-1/2 -translate-x-1/2 w-8 h-[2px] rounded-full bg-gradient-to-r from-teal-400 to-emerald-400" />
                     )}
                     <Icon
                       size={15}
-                      className={`relative z-10 ${
-                        isActive(to) ? 'text-teal-400' : ''
-                      }`}
+                      className={`relative z-10 ${isActive(to) ? 'text-teal-400' : ''}`}
                     />
                     <span className="relative z-10">{label}</span>
                   </Link>
                 ))}
               </div>
 
-              {/* ── Right Actions ── */}
               <div className="flex items-center gap-2">
                 {user ? (
                   <>
-                    {/* Upload Button */}
                     <Link
                       to="/upload"
                       className="hidden md:flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-md shadow-teal-500/20 hover:shadow-lg hover:shadow-teal-500/30 hover:-translate-y-0.5 active:scale-95 overflow-hidden relative group"
@@ -390,77 +204,46 @@ export default function Layout() {
                       <span className="relative z-10">Upload</span>
                     </Link>
 
-                    {/* Cart */}
                     <Link
                       to="/cart"
                       className="relative p-2.5 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl transition-all duration-200 group"
                     >
                       <ShoppingCart size={18} />
-                      {cart?.length > 0 && (
+                      {cart.length > 0 && (
                         <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-gradient-to-r from-teal-400 to-emerald-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold shadow-md shadow-teal-500/30 border border-gray-900">
                           {cart.length}
                         </span>
                       )}
                     </Link>
 
-                    {/* Notifications */}
-                    <div className="relative" ref={notifRef}>
-                      <button
-                        onClick={() => setNotifOpen(!notifOpen)}
-                        className={`relative p-2.5 rounded-xl transition-all duration-200 ${
-                          notifOpen
-                            ? 'bg-white/10 text-white'
-                            : 'text-gray-400 hover:text-white hover:bg-white/5'
-                        }`}
-                      >
-                        <Bell size={18} />
-                        {unreadCount > 0 && (
-                          <>
-                            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 shadow-sm">
-                              <span className="absolute inset-0 rounded-full bg-amber-400 animate-ping opacity-75" />
-                            </span>
-                            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold shadow-md">
-                              {unreadCount > 99 ? '99+' : unreadCount}
-                            </span>
-                          </>
-                        )}
-                      </button>
-
-                      {notifOpen && (
-                        <NotificationDropdown onClose={() => setNotifOpen(false)} />
+                    <Link
+                      to="/notifications"
+                      className="relative p-2 text-gray-300 hover:text-white hover:bg-gray-800 rounded-xl transition-all"
+                    >
+                      <Bell size={18} />
+                      {unreadCount > 0 && (
+                        <span className="absolute top-0 right-0 w-4 h-4 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold shadow-sm">
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
                       )}
-                    </div>
+                    </Link>
 
-                    {/* Profile Dropdown */}
-                    <div className="relative" ref={profileRef}>
+                    <div className="relative">
                       <button
                         onClick={() => setProfileOpen(!profileOpen)}
-                        className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white/5 transition-all duration-200"
+                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/5 transition-all duration-200"
                       >
                         <div
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold shadow-md transition-all duration-300 ${
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold ${
                             user.role === 'admin'
-                              ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-amber-500/30'
-                              : 'bg-gradient-to-br from-teal-400 to-emerald-500 text-white shadow-teal-500/30'
+                              ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-white'
+                              : 'bg-gradient-to-br from-teal-400 to-emerald-500 text-white'
                           }`}
                         >
-                          {user.role === 'admin' ? (
-                            <Shield size={14} />
-                          ) : (
-                            user.name?.[0]?.toUpperCase()
-                          )}
-                        </div>
-                        <div className="hidden md:block text-left">
-                          <span className="text-sm text-gray-200 font-semibold block leading-tight">
-                            {user.name?.split(' ')[0]}
-                          </span>
-                          <span className="text-[10px] text-gray-500">
-                            {user.points?.toLocaleString() || 0} pts
-                          </span>
+                          {user.name?.[0]?.toUpperCase()}
                         </div>
                       </button>
 
-                      {/* Dropdown Menu */}
                       {profileOpen && (
                         <>
                           <div
@@ -469,7 +252,6 @@ export default function Layout() {
                           />
                           <div className="absolute right-0 top-full mt-2 w-64 z-50 animate-slide-down">
                             <div className="bg-gray-800/95 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl shadow-black/40 overflow-hidden">
-                              {/* Profile Header */}
                               <div className="p-4 border-b border-white/5">
                                 <div className="flex items-center gap-3">
                                   <div
@@ -490,11 +272,9 @@ export default function Layout() {
                                     </div>
                                   </div>
                                 </div>
+
                                 <div className="flex items-center gap-2 mt-3 px-3 py-2 rounded-lg bg-white/5">
-                                  <Star
-                                    size={12}
-                                    className="text-amber-400 fill-amber-400"
-                                  />
+                                  <Star size={12} className="text-amber-400 fill-amber-400" />
                                   <span className="text-xs font-semibold text-amber-300">
                                     {user.points?.toLocaleString() || 0} points
                                   </span>
@@ -505,7 +285,6 @@ export default function Layout() {
                                 </div>
                               </div>
 
-                              {/* Menu Items */}
                               <div className="p-2">
                                 <Link
                                   to="/profile"
@@ -515,6 +294,7 @@ export default function Layout() {
                                   <GraduationCap size={16} className="text-teal-400" />
                                   My Profile
                                 </Link>
+
                                 <Link
                                   to="/cart"
                                   onClick={() => setProfileOpen(false)}
@@ -522,12 +302,13 @@ export default function Layout() {
                                 >
                                   <ShoppingCart size={16} className="text-emerald-400" />
                                   Cart
-                                  {cart?.length > 0 && (
+                                  {cart.length > 0 && (
                                     <span className="ml-auto text-[10px] font-bold text-teal-400 bg-teal-500/20 px-2 py-0.5 rounded-md">
                                       {cart.length}
                                     </span>
                                   )}
                                 </Link>
+
                                 {user.role === 'admin' && (
                                   <Link
                                     to="/admin"
@@ -540,7 +321,6 @@ export default function Layout() {
                                 )}
                               </div>
 
-                              {/* Logout */}
                               <div className="p-2 border-t border-white/5">
                                 <button
                                   onClick={() => {
@@ -585,16 +365,11 @@ export default function Layout() {
                   </div>
                 )}
 
-                {/* Mobile Hamburger */}
                 <button
                   onClick={() => setMobileOpen(!mobileOpen)}
                   className="md:hidden relative p-2 text-gray-400 hover:text-white rounded-xl hover:bg-white/5 transition-all duration-200"
                 >
-                  <div
-                    className={`transition-all duration-300 ${
-                      mobileOpen ? 'rotate-90' : ''
-                    }`}
-                  >
+                  <div className={`transition-all duration-300 ${mobileOpen ? 'rotate-90' : ''}`}>
                     {mobileOpen ? <X size={20} /> : <Menu size={20} />}
                   </div>
                 </button>
@@ -602,11 +377,9 @@ export default function Layout() {
             </div>
           </div>
 
-          {/* ── Mobile Menu ── */}
           {mobileOpen && (
             <div className="md:hidden border-t border-white/5 bg-gray-900/98 backdrop-blur-xl animate-slide-down">
               <div className="max-w-7xl mx-auto px-4 py-4 space-y-1">
-                {/* User info (mobile) */}
                 {user && (
                   <div className="flex items-center gap-3 px-3 py-3 mb-3 rounded-xl bg-white/5 border border-white/5">
                     <div
@@ -630,7 +403,6 @@ export default function Layout() {
                   </div>
                 )}
 
-                {/* Nav Links */}
                 {navLinks.map(({ to, label, icon: Icon }, idx) => (
                   <Link
                     key={to}
@@ -663,6 +435,7 @@ export default function Layout() {
                       <Upload size={17} className="text-teal-400" />
                       Upload Resource
                     </Link>
+
                     <Link
                       to="/profile"
                       onClick={() => setMobileOpen(false)}
@@ -671,18 +444,21 @@ export default function Layout() {
                       <GraduationCap size={17} className="text-emerald-400" />
                       My Profile
                     </Link>
-                    <button
-                      onClick={() => setNotifOpen(!notifOpen)}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all duration-200 w-full"
+
+                    <Link
+                      to="/notifications"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all duration-200"
                     >
-                      <Bell size={17} />
+                      <Bell size={17} className="text-red-400" />
                       Notifications
                       {unreadCount > 0 && (
-                        <span className="ml-auto px-2 py-0.5 bg-rose-500 text-white text-xs rounded-full font-bold">
-                          {unreadCount}
+                        <span className="ml-auto text-[10px] font-bold text-white bg-red-500 px-2 py-0.5 rounded-md">
+                          {unreadCount > 9 ? '9+' : unreadCount}
                         </span>
                       )}
-                    </button>
+                    </Link>
+
                     {user.role === 'admin' && (
                       <Link
                         to="/admin"
@@ -717,6 +493,7 @@ export default function Layout() {
                       <Lock size={17} />
                       Login
                     </Link>
+
                     <Link
                       to="/login?tab=admin"
                       onClick={() => setMobileOpen(false)}
@@ -725,6 +502,7 @@ export default function Layout() {
                       <Shield size={17} className="text-amber-400" />
                       Admin Login
                     </Link>
+
                     <Link
                       to="/register"
                       onClick={() => setMobileOpen(false)}
@@ -740,19 +518,16 @@ export default function Layout() {
           )}
         </nav>
 
-        {/* ══════════ MAIN ══════════ */}
         <main className="flex-1">
           <Outlet />
         </main>
 
-        {/* ══════════ FOOTER ══════════ */}
         <footer className="relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-b from-gray-900 via-gray-900 to-gray-950" />
           <div
             className="absolute inset-0 opacity-[0.03]"
             style={{
-              backgroundImage:
-                'radial-gradient(circle, #fff 1px, transparent 1px)',
+              backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)',
               backgroundSize: '24px 24px',
             }}
           />
@@ -763,7 +538,6 @@ export default function Layout() {
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
-                {/* Brand */}
                 <div className="space-y-4">
                   <Link to="/" className="flex items-center gap-2.5 group">
                     <div className="w-9 h-9 bg-gradient-to-br from-teal-400 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-teal-500/20 group-hover:shadow-teal-500/40 transition-all duration-300">
@@ -776,12 +550,14 @@ export default function Layout() {
                       </span>
                     </span>
                   </Link>
+
                   <p className="text-gray-500 text-sm leading-relaxed">
-                    Smart academic resource platform with verified content, community
-                    trust scores, and gamified learning.
+                    Smart academic resource platform with verified content,
+                    community trust scores, and gamified learning.
                   </p>
+
                   <div className="flex gap-2">
-                    {[Globe, Star, Zap].map((Icon, idx) => (
+                    {[Globe, Star, Shield].map((Icon, idx) => (
                       <div
                         key={idx}
                         className="w-8 h-8 rounded-lg bg-white/5 border border-white/5 flex items-center justify-center text-gray-500 hover:text-teal-400 hover:bg-teal-500/10 hover:border-teal-500/20 transition-all duration-200 cursor-pointer"
@@ -792,7 +568,6 @@ export default function Layout() {
                   </div>
                 </div>
 
-                {/* Quick Links */}
                 <div>
                   <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
                     <div className="w-1 h-4 rounded-full bg-gradient-to-b from-teal-400 to-emerald-500" />
@@ -800,7 +575,8 @@ export default function Layout() {
                   </h3>
                   <ul className="space-y-2.5">
                     {[
-                      { to: '/resources', label: 'Browse Resources' },
+                    { to: '/resources', label: 'Browse Resources' },
+                      { to: '/discussions', label: 'Discussions' },
                       { to: '/questions', label: 'Q&A Forum' },
                       { to: '/leaderboard', label: 'Leaderboard' },
                       { to: '/search', label: 'Search' },
@@ -821,7 +597,6 @@ export default function Layout() {
                   </ul>
                 </div>
 
-                {/* For Students */}
                 <div>
                   <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
                     <div className="w-1 h-4 rounded-full bg-gradient-to-b from-emerald-400 to-green-500" />
@@ -850,7 +625,6 @@ export default function Layout() {
                   </ul>
                 </div>
 
-                {/* Stats */}
                 <div>
                   <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
                     <div className="w-1 h-4 rounded-full bg-gradient-to-b from-amber-400 to-orange-500" />
@@ -858,21 +632,9 @@ export default function Layout() {
                   </h3>
                   <div className="space-y-3">
                     {[
-                      {
-                        icon: BookOpen,
-                        label: 'Verified Resources',
-                        color: 'text-teal-400',
-                      },
-                      {
-                        icon: Users,
-                        label: 'Active Community',
-                        color: 'text-emerald-400',
-                      },
-                      {
-                        icon: Award,
-                        label: 'Gamified Learning',
-                        color: 'text-amber-400',
-                      },
+                      { icon: BookOpen, label: 'Verified Resources', color: 'text-teal-400' },
+                      { icon: Users, label: 'Active Community', color: 'text-emerald-400' },
+                      { icon: Award, label: 'Gamified Learning', color: 'text-amber-400' },
                       { icon: Shield, label: 'Trust Scores', color: 'text-cyan-400' },
                     ].map(({ icon: Icon, label, color }) => (
                       <div key={label} className="flex items-center gap-2.5">
@@ -884,10 +646,9 @@ export default function Layout() {
                 </div>
               </div>
 
-              {/* Bottom bar */}
               <div className="border-t border-white/5 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <p className="text-gray-600 text-xs flex items-center gap-1.5">
-                  © 2026 UniLearn Hub+
+                  © 2024 UniLearn Hub+
                   <span className="text-gray-700">·</span>
                   Made with
                   <Heart size={10} className="text-rose-500 fill-rose-500 inline mx-0.5" />

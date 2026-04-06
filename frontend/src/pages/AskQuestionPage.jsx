@@ -5,13 +5,20 @@ import toast from 'react-hot-toast';
 import {
   MessageSquare, AlertCircle, Send, Sparkles, ArrowRight,
   HelpCircle, BookOpen, GraduationCap, ChevronDown, X,
-  Lightbulb, Star, Zap, CheckCircle, Award, TrendingUp,
-  Users, Heart, Target, Rocket
+  Lightbulb, Star, Award, TrendingUp,
+  Users, Target, Rocket
 } from 'lucide-react';
 
-const faculties = ['Engineering', 'Science', 'Business', 'Medicine', 'Arts & Humanities', 'Law', 'Computing', 'Education'];
-
-// ─── Hooks ────────────────────────────────────────────────────────────────────
+const faculties = [
+  'Engineering',
+  'Science',
+  'Business',
+  'Medicine',
+  'Arts & Humanities',
+  'Law',
+  'Computing',
+  'Education',
+];
 
 function useMousePosition() {
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -23,14 +30,13 @@ function useMousePosition() {
         y: (e.clientY / window.innerHeight - 0.5) * 2,
       });
     };
+
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
 
   return position;
 }
-
-// ─── Animation Components ─────────────────────────────────────────────────────
 
 function ScrollReveal({ children, className = '', delay = 0, direction = 'up' }) {
   const ref = useRef(null);
@@ -45,6 +51,7 @@ function ScrollReveal({ children, className = '', delay = 0, direction = 'up' })
       },
       { threshold: 0.1 }
     );
+
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
   }, [delay]);
@@ -60,8 +67,9 @@ function ScrollReveal({ children, className = '', delay = 0, direction = 'up' })
   return (
     <div
       ref={ref}
-      className={`transition-all duration-700 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'
-        } ${directionStyles[direction]} ${className}`}
+      className={`transition-all duration-700 ease-out ${
+        isVisible ? 'opacity-100' : 'opacity-0'
+      } ${directionStyles[direction]} ${className}`}
     >
       {children}
     </div>
@@ -73,16 +81,23 @@ function TiltCard({ children, className = '', intensity = 8 }) {
   const [transform, setTransform] = useState('');
   const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
 
-  const handleMouseMove = useCallback((e) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    const rotateX = (0.5 - y) * intensity;
-    const rotateY = (x - 0.5) * intensity;
-    setTransform(`perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01, 1.01, 1.01)`);
-    setGlare({ x: x * 100, y: y * 100, opacity: 0.1 });
-  }, [intensity]);
+  const handleMouseMove = useCallback(
+    (e) => {
+      if (!cardRef.current) return;
+
+      const rect = cardRef.current.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      const rotateX = (0.5 - y) * intensity;
+      const rotateY = (x - 0.5) * intensity;
+
+      setTransform(
+        `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01, 1.01, 1.01)`
+      );
+      setGlare({ x: x * 100, y: y * 100, opacity: 0.1 });
+    },
+    [intensity]
+  );
 
   const handleMouseLeave = useCallback(() => {
     setTransform('perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)');
@@ -108,7 +123,14 @@ function TiltCard({ children, className = '', intensity = 8 }) {
   );
 }
 
-function MagneticButton({ children, className = '', onClick, disabled, type = 'button', ...props }) {
+function MagneticButton({
+  children,
+  className = '',
+  onClick,
+  disabled,
+  type = 'button',
+  ...props
+}) {
   const buttonRef = useRef(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
@@ -150,7 +172,8 @@ function GradientOrbs() {
       <div
         className="absolute w-[500px] h-[500px] rounded-full blur-3xl opacity-25"
         style={{
-          background: 'radial-gradient(circle, rgba(139,92,246,0.4) 0%, rgba(217,70,239,0.2) 50%, transparent 70%)',
+          background:
+            'radial-gradient(circle, rgba(139,92,246,0.4) 0%, rgba(217,70,239,0.2) 50%, transparent 70%)',
           top: '-15%',
           left: '-5%',
           transform: `translate(${mousePos.x * 25}px, ${mousePos.y * 25}px)`,
@@ -160,7 +183,8 @@ function GradientOrbs() {
       <div
         className="absolute w-[400px] h-[400px] rounded-full blur-3xl opacity-20"
         style={{
-          background: 'radial-gradient(circle, rgba(236,72,153,0.4) 0%, rgba(249,115,22,0.2) 50%, transparent 70%)',
+          background:
+            'radial-gradient(circle, rgba(236,72,153,0.4) 0%, rgba(249,115,22,0.2) 50%, transparent 70%)',
           top: '50%',
           right: '-10%',
           transform: `translate(${mousePos.x * -20}px, ${mousePos.y * -20}px)`,
@@ -170,7 +194,8 @@ function GradientOrbs() {
       <div
         className="absolute w-[350px] h-[350px] rounded-full blur-3xl opacity-15"
         style={{
-          background: 'radial-gradient(circle, rgba(168,85,247,0.4) 0%, rgba(139,92,246,0.2) 50%, transparent 70%)',
+          background:
+            'radial-gradient(circle, rgba(168,85,247,0.4) 0%, rgba(139,92,246,0.2) 50%, transparent 70%)',
           bottom: '-10%',
           left: '20%',
           transform: `translate(${mousePos.x * 15}px, ${mousePos.y * 15}px)`,
@@ -194,50 +219,178 @@ function Float3D({ children, className = '', delay = 0, duration = 6 }) {
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+function CheckIcon() {
+  return <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />;
+}
 
 export default function AskQuestionPage() {
   const navigate = useNavigate();
+
   const [loading, setLoading] = useState(false);
   const [similar, setSimilar] = useState([]);
   const [pendingForm, setPendingForm] = useState(null);
-  const [form, setForm] = useState({ title: '', content: '', module: '', faculty: '', year: '1' });
   const [charCount, setCharCount] = useState(0);
+
+  const [form, setForm] = useState({
+    title: '',
+    content: '',
+    module: '',
+    faculty: '',
+    year: '1',
+    questionType: 'essay',
+    mcqOptions: ['', '', '', ''],
+    isUrgent: false,
+  });
+
+  const [errors, setErrors] = useState({});
 
   const tips = [
     { icon: Target, text: 'Be specific about what you need help with' },
     { icon: BookOpen, text: 'Include relevant context or code examples' },
-    { icon: Lightbulb, text: 'Mention what you\'ve already tried' },
+    { icon: Lightbulb, text: "Mention what you've already tried" },
   ];
+
+  const validateForm = () => {
+    const newErrors = {};
+    const moduleRegex = /^[A-Z][A-Za-z0-9]{5}$/;
+
+    if (!form.title.trim()) {
+      newErrors.title = 'Question title is required';
+    } else if (form.title.trim().length < 20) {
+      newErrors.title = 'Title must be at least 20 characters';
+    }
+
+    if (!form.content.trim()) {
+      newErrors.content = 'Question details are required';
+    } else if (form.content.trim().length < 30) {
+      newErrors.content = 'Question details must be at least 30 characters';
+    }
+
+    if (!form.module.trim()) {
+      newErrors.module = 'Module is required';
+    } else if (!moduleRegex.test(form.module.trim())) {
+      newErrors.module =
+        'Module must be exactly 6 characters and start with a capital letter (example: IT3030)';
+    }
+
+    if (!form.questionType) {
+      newErrors.questionType = 'Please select a question type';
+    }
+
+    if (
+      form.questionType === 'mcq' ||
+      form.questionType === 'multiple_choice_question'
+    ) {
+      const cleanOptions = form.mcqOptions.map((opt) => opt.trim());
+
+      if (cleanOptions.some((opt) => !opt)) {
+        newErrors.mcqOptions = 'All 4 answers are required';
+      } else {
+        const uniqueOptions = new Set(cleanOptions.map((opt) => opt.toLowerCase()));
+        if (uniqueOptions.size !== 4) {
+          newErrors.mcqOptions = 'All 4 answers must be different';
+        }
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: name === 'module' ? value.toUpperCase() : name === 'isUrgent' ? e.target.checked : value,
+      ...(name === 'questionType' ? { mcqOptions: ['', '', '', ''] } : {}),
+    }));
+
+    if (name === 'content') {
+      setCharCount(value.length);
+    }
+
+    setErrors((prev) => ({
+      ...prev,
+      [name]: '',
+      mcqOptions: '',
+    }));
+  };
+
+  const handleOptionChange = (index, value) => {
+    const updatedOptions = [...form.mcqOptions];
+    updatedOptions[index] = value;
+
+    setForm((prev) => ({
+      ...prev,
+      mcqOptions: updatedOptions,
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      mcqOptions: '',
+    }));
+  };
+
+  const buildMcqOptionsPayload = () =>
+    form.mcqOptions.map((opt) => ({
+      text: opt.trim(),
+    }));
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
+
+    if (!validateForm()) {
+      toast.error('Please fix the form errors');
+      return;
+    }
+
     setLoading(true);
+
     try {
-      const res = await axios.post('/api/questions', form);
+      const payload = {
+        title: form.title.trim(),
+        content: form.content.trim(),
+        module: form.module.trim(),
+        faculty: form.faculty,
+        year: form.year,
+        questionType: form.questionType,
+        mcqOptions:
+          form.questionType === 'mcq' ||
+          form.questionType === 'multiple_choice_question'
+            ? buildMcqOptionsPayload()
+            : [],
+        isUrgent: form.isUrgent,
+      };
+
+      const res = await axios.post('/api/questions', payload);
+
       if (res.data.hasSimilar) {
         setSimilar(res.data.similar);
-        setPendingForm(form);
+        setPendingForm(payload);
         setLoading(false);
         return;
       }
-      toast.success('Question posted! +5 points');
+
+      toast.success(res.data.message || 'Question posted successfully');
       navigate(`/questions/${res.data.question._id}`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to post');
+      toast.error(err.response?.data?.message || 'Failed to post question');
     } finally {
       setLoading(false);
     }
   };
 
   const handleForce = async () => {
+    if (!pendingForm) return;
+
     setLoading(true);
     try {
       const res = await axios.post('/api/questions/force', pendingForm);
-      toast.success('Question posted! +5 points');
+      toast.success(res.data.message || 'Question posted successfully');
       navigate(`/questions/${res.data.question._id}`);
-    } catch {
-      toast.error('Failed');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to post question');
     } finally {
       setLoading(false);
     }
@@ -252,7 +405,6 @@ export default function AskQuestionPage() {
           50% { transform: translateY(-5px) rotateX(-1deg) rotateY(-2deg); }
           75% { transform: translateY(-12px) rotateX(1deg) rotateY(1deg); }
         }
-
         @keyframes shimmer {
           0% { background-position: -200% 0; }
           100% { background-position: 200% 0; }
@@ -262,25 +414,11 @@ export default function AskQuestionPage() {
           background-size: 200% 100%;
           animation: shimmer 2.5s infinite;
         }
-
         @keyframes slideDown {
           from { opacity: 0; transform: translateY(-12px) scale(0.98); }
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .animate-slide-down { animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
-
-        @keyframes fadeScale {
-          from { opacity: 0; transform: scale(0.9); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        .animate-fade-scale { animation: fadeScale 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
-
-        @keyframes pulse-border {
-          0%, 100% { border-color: rgba(139,92,246,0.3); }
-          50% { border-color: rgba(217,70,239,0.6); }
-        }
-        .animate-pulse-border { animation: pulse-border 2s ease-in-out infinite; }
-
         @keyframes gradient-x {
           0%, 100% { background-position: 0% 50%; }
           50% { background-position: 100% 50%; }
@@ -292,17 +430,18 @@ export default function AskQuestionPage() {
       `}</style>
 
       <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
-        {/* ── Hero Header ── */}
         <div className="relative overflow-hidden">
           <GradientOrbs />
 
-          {/* Grid pattern */}
-          <div className="absolute inset-0 -z-10" style={{
-            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(139,92,246,0.06) 1px, transparent 0)',
-            backgroundSize: '32px 32px',
-          }} />
+          <div
+            className="absolute inset-0 -z-10"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 1px 1px, rgba(139,92,246,0.06) 1px, transparent 0)',
+              backgroundSize: '32px 32px',
+            }}
+          />
 
-          {/* Floating elements */}
           <Float3D className="absolute top-16 right-[10%] hidden lg:block" delay={0} duration={7}>
             <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-violet-500/10 border border-violet-100 px-5 py-3 flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
@@ -342,24 +481,18 @@ export default function AskQuestionPage() {
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 relative">
             <ScrollReveal>
               <div className="text-center space-y-5">
-                <div className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full
-                  bg-white/80 backdrop-blur-sm border border-violet-200/60 text-violet-700
-                  text-sm font-semibold shadow-lg shadow-violet-500/10">
+                <div className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-white/80 backdrop-blur-sm border border-violet-200/60 text-violet-700 text-sm font-semibold shadow-lg shadow-violet-500/10">
                   <HelpCircle size={16} className="text-fuchsia-500" />
                   Community Q&A
-                  <span className="flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-violet-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
-                  </span>
                 </div>
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-black
-                  text-slate-900 tracking-tight leading-[1.1]">
+
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-black text-slate-900 tracking-tight leading-[1.1]">
                   Ask a
-                  <span className="block bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 
-                    bg-clip-text text-transparent animate-gradient-x">
+                  <span className="block bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 bg-clip-text text-transparent animate-gradient-x">
                     Question
                   </span>
                 </h1>
+
                 <p className="text-slate-500 text-lg sm:text-xl max-w-lg mx-auto leading-relaxed">
                   Get help from the community and
                   <span className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-fuchsia-600">
@@ -372,10 +505,8 @@ export default function AskQuestionPage() {
           </div>
         </div>
 
-        {/* ── Main Content ── */}
         <div className="max-w-3xl mx-auto px-4 sm:px-6 -mt-4 pb-20">
           <div className="grid lg:grid-cols-3 gap-6">
-            {/* Tips Sidebar */}
             <ScrollReveal delay={100} className="lg:col-span-1 order-2 lg:order-1">
               <div className="space-y-4 lg:sticky lg:top-8">
                 <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200/60 shadow-lg shadow-violet-500/5 p-5">
@@ -385,6 +516,7 @@ export default function AskQuestionPage() {
                     </div>
                     <h3 className="font-bold text-slate-800">Pro Tips</h3>
                   </div>
+
                   <div className="space-y-3">
                     {tips.map((tip, i) => (
                       <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-gradient-to-r from-violet-50/50 to-fuchsia-50/30 border border-violet-100/60">
@@ -397,7 +529,6 @@ export default function AskQuestionPage() {
                   </div>
                 </div>
 
-                {/* Stats Card */}
                 <div className="bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 rounded-2xl p-5 shadow-xl shadow-violet-500/20">
                   <div className="text-white/90 space-y-3">
                     <div className="flex items-center gap-2">
@@ -419,35 +550,38 @@ export default function AskQuestionPage() {
               </div>
             </ScrollReveal>
 
-            {/* Main Form */}
             <ScrollReveal delay={150} className="lg:col-span-2 order-1 lg:order-2">
               <TiltCard intensity={3}>
                 <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-2xl shadow-violet-500/10 overflow-hidden">
-                  {/* Similar Questions Warning */}
                   {similar.length > 0 && (
                     <div className="p-6 bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 border-b border-amber-200 animate-slide-down">
                       <div className="flex items-start gap-4">
                         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/30 shrink-0">
                           <AlertCircle size={20} className="text-white" />
                         </div>
+
                         <div className="flex-1 space-y-3">
                           <div>
                             <h3 className="font-bold text-amber-800">Similar questions found!</h3>
                             <p className="text-sm text-amber-600 mt-0.5">Check if these answer your question:</p>
                           </div>
+
                           <div className="space-y-2">
-                            {similar.map(q => (
+                            {similar.map((q) => (
                               <Link
                                 key={q._id}
                                 to={`/questions/${q._id}`}
                                 className="group flex items-center gap-3 p-3 rounded-xl bg-white/80 border border-amber-200 hover:border-violet-300 hover:shadow-md transition-all duration-300"
                               >
                                 <MessageSquare size={14} className="text-amber-500 group-hover:text-violet-500 transition-colors" />
-                                <span className="text-sm font-medium text-slate-700 group-hover:text-violet-700 transition-colors flex-1">{q.title}</span>
+                                <span className="text-sm font-medium text-slate-700 group-hover:text-violet-700 transition-colors flex-1">
+                                  {q.title}
+                                </span>
                                 <ArrowRight size={14} className="text-slate-400 group-hover:text-violet-500 group-hover:translate-x-1 transition-all" />
                               </Link>
                             ))}
                           </div>
+
                           <div className="flex gap-3 pt-2">
                             <MagneticButton
                               onClick={handleForce}
@@ -457,6 +591,7 @@ export default function AskQuestionPage() {
                               <Send size={14} />
                               Post Anyway
                             </MagneticButton>
+
                             <MagneticButton
                               onClick={() => setSimilar([])}
                               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-bold text-sm hover:border-violet-300 hover:text-violet-700 transition-all duration-300"
@@ -471,7 +606,6 @@ export default function AskQuestionPage() {
                   )}
 
                   <form onSubmit={handleSubmit} className="p-8 space-y-6">
-                    {/* Title */}
                     <div className="space-y-2">
                       <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
                         <HelpCircle size={14} className="text-violet-500" />
@@ -479,16 +613,38 @@ export default function AskQuestionPage() {
                         <span className="text-pink-500">*</span>
                       </label>
                       <input
+                        name="title"
                         className="w-full py-4 px-5 text-base rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
                         placeholder="e.g. How does dynamic programming differ from greedy algorithms?"
-                        required
                         value={form.title}
-                        onChange={e => setForm({ ...form, title: e.target.value })}
+                        onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
                       />
-                      <p className="text-xs text-slate-400 pl-1">Be specific and imagine you're asking another person</p>
+                      <p className="text-xs text-slate-400 pl-1">{form.title.trim().length}/20 minimum characters</p>
+                      {errors.title && <p className="text-red-500 text-sm">{errors.title}</p>}
                     </div>
 
-                    {/* Details */}
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
+                        <MessageSquare size={14} className="text-fuchsia-500" />
+                        Question Type
+                        <span className="text-pink-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <select
+                          name="questionType"
+                          className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 appearance-none cursor-pointer"
+                          value={form.questionType}
+                          onChange={handleChange}
+                        >
+                          <option value="essay">Essay</option>
+                          <option value="mcq">MCQ</option>
+                          <option value="multiple_choice_question">Multiple Choice Question</option>
+                        </select>
+                        <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      </div>
+                      {errors.questionType && <p className="text-red-500 text-sm">{errors.questionType}</p>}
+                    </div>
+
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
@@ -501,19 +657,40 @@ export default function AskQuestionPage() {
                         </span>
                       </div>
                       <textarea
+                        name="content"
                         className="w-full py-4 px-5 text-base rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 h-44 resize-none focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
                         placeholder="Explain your question in detail. Include any code, error messages, or what you've already tried..."
-                        required
                         value={form.content}
-                        onChange={e => {
-                          setForm({ ...form, content: e.target.value });
-                          setCharCount(e.target.value.length);
-                        }}
+                        onChange={handleChange}
                       />
+                      <p className="text-xs text-slate-400 pl-1">{form.content.trim().length}/30 minimum characters</p>
+                      {errors.content && <p className="text-red-500 text-sm">{errors.content}</p>}
                     </div>
 
-                    {/* Module & Faculty */}
-                    <div className="grid grid-cols-2 gap-4">
+                    {(form.questionType === 'mcq' || form.questionType === 'multiple_choice_question') && (
+                      <div className="space-y-3">
+                        <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
+                          <CheckIcon />
+                          Answers
+                          <span className="text-pink-500">*</span>
+                        </label>
+
+                        {form.mcqOptions.map((option, index) => (
+                          <input
+                            key={index}
+                            className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
+                            type="text"
+                            placeholder={`Answer ${index + 1}`}
+                            value={option}
+                            onChange={(e) => handleOptionChange(index, e.target.value)}
+                          />
+                        ))}
+
+                        {errors.mcqOptions && <p className="text-red-500 text-sm">{errors.mcqOptions}</p>}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
                           <GraduationCap size={14} className="text-pink-500" />
@@ -521,13 +698,16 @@ export default function AskQuestionPage() {
                           <span className="text-pink-500">*</span>
                         </label>
                         <input
-                          className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
-                          placeholder="e.g. CS3012"
-                          required
+                          name="module"
+                          maxLength={6}
+                          className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 uppercase focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300"
+                          placeholder="IT3030"
                           value={form.module}
-                          onChange={e => setForm({ ...form, module: e.target.value })}
+                          onChange={handleChange}
                         />
+                        {errors.module && <p className="text-red-500 text-sm">{errors.module}</p>}
                       </div>
+
                       <div className="space-y-2">
                         <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
                           <BookOpen size={14} className="text-violet-500" />
@@ -535,19 +715,65 @@ export default function AskQuestionPage() {
                         </label>
                         <div className="relative">
                           <select
+                            name="faculty"
                             className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 appearance-none cursor-pointer"
                             value={form.faculty}
-                            onChange={e => setForm({ ...form, faculty: e.target.value })}
+                            onChange={handleChange}
                           >
                             <option value="">Select Faculty</option>
-                            {faculties.map(f => <option key={f} value={f}>{f}</option>)}
+                            {faculties.map((f) => (
+                              <option key={f} value={f}>
+                                {f}
+                              </option>
+                            ))}
                           </select>
                           <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                         </div>
                       </div>
                     </div>
 
-                    {/* Points Info */}
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
+                        <Award size={14} className="text-amber-500" />
+                        Year
+                      </label>
+                      <div className="relative">
+                        <select
+                          name="year"
+                          className="w-full py-3.5 px-5 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 appearance-none cursor-pointer"
+                          value={form.year}
+                          onChange={handleChange}
+                        >
+                          <option value="1">Year 1</option>
+                          <option value="2">Year 2</option>
+                          <option value="3">Year 3</option>
+                          <option value="4">Year 4</option>
+                        </select>
+                        <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div className="flex items-center h-5">
+                        <input
+                          id="isUrgent"
+                          name="isUrgent"
+                          type="checkbox"
+                          checked={form.isUrgent}
+                          onChange={handleChange}
+                          className="w-5 h-5 rounded border-slate-300 text-fuchsia-600 focus:ring-fuchsia-500"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label htmlFor="isUrgent" className="font-bold text-slate-800 flex items-center gap-2">
+                          Mark as Urgent Quiz/Question <AlertCircle size={16} className="text-pink-500" />
+                        </label>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Urgent questions get answered faster and reward users with extra points.
+                        </p>
+                      </div>
+                    </div>
+
                     <div className="flex items-center gap-4 p-4 rounded-2xl bg-gradient-to-r from-violet-50 via-fuchsia-50 to-pink-50 border border-violet-200/60">
                       <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
                         <Star size={22} className="text-white fill-white/50" />
@@ -558,18 +784,16 @@ export default function AskQuestionPage() {
                       </div>
                     </div>
 
-                    {/* Submit Button */}
                     <MagneticButton
                       type="submit"
                       disabled={loading}
-                      className={`group relative w-full py-5 rounded-2xl text-lg font-bold flex items-center justify-center gap-3 transition-all duration-500 overflow-hidden ${loading
+                      className={`group relative w-full py-5 rounded-2xl text-lg font-bold flex items-center justify-center gap-3 transition-all duration-500 overflow-hidden ${
+                        loading
                           ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white shadow-2xl shadow-violet-500/30 hover:shadow-3xl hover:shadow-violet-500/40 hover:-translate-y-1'
-                        }`}
+                          : 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white shadow-2xl shadow-violet-500/30 hover:shadow-violet-500/40 hover:-translate-y-1'
+                      }`}
                     >
-                      {!loading && (
-                        <div className="absolute inset-0 animate-shimmer" />
-                      )}
+                      {!loading && <div className="absolute inset-0 animate-shimmer" />}
                       {loading ? (
                         <>
                           <div className="w-5 h-5 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />

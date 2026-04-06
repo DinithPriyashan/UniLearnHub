@@ -1,6 +1,7 @@
 const express  = require('express');
 const router   = express.Router();
 const fs       = require('fs');
+const mongoose = require('mongoose');
 const path     = require('path');
 const Resource = require('../models/Resource');
 const Question = require('../models/Question');
@@ -10,60 +11,7 @@ const { sendNotification }     = require('../utils/notificationHelper');
 
 router.use(protect, admin);
 
-// ─── Validation helpers ────────────────────────────────────────────────────────
-const VALID_TYPES   = ['lecture_note', 'past_paper', 'slide', 'other'];
-const VALID_FACULTY = ['Computing','Engineering','Science','Business',
-                       'Medicine','Law','Arts & Humanities','Education'];
-const VALID_STATUS  = ['approved', 'pending', 'rejected'];
-const VALID_ROLES   = ['student', 'admin'];
-const MODULE_REGEX  = /^[A-Za-z]{2,4}\d{3,5}$/;
-const MAX_TITLE     = 150;
-const MIN_TITLE     = 10;
-const MAX_DESC      = 500;
-const MAX_PRICE     = 10000;
-const MIN_PRICE     = 1;
-
-const validateResourceUpdate = (body) => {
-  const errors = [];
-  const { title, description, type, faculty, year, semester, module, isPremium, price, status } = body;
-
-  if (title !== undefined) {
-    const t = title.trim();
-    if (!t)                       errors.push('Title cannot be empty.');
-    else if (t.length < MIN_TITLE) errors.push(`Title must be at least ${MIN_TITLE} characters.`);
-    else if (t.length > MAX_TITLE) errors.push(`Title must not exceed ${MAX_TITLE} characters.`);
-  }
-  if (description !== undefined && description.trim().length > MAX_DESC)
-    errors.push(`Description must not exceed ${MAX_DESC} characters.`);
-  if (type !== undefined && !VALID_TYPES.includes(type))
-    errors.push(`Type must be one of: ${VALID_TYPES.join(', ')}.`);
-  if (faculty !== undefined && !VALID_FACULTY.includes(faculty))
-    errors.push(`Faculty must be one of: ${VALID_FACULTY.join(', ')}.`);
-  if (year !== undefined) {
-    const yr = Number(year);
-    if (isNaN(yr) || yr < 1 || yr > 5) errors.push('Year must be between 1 and 5.');
-  }
-  if (semester !== undefined && ![1,2].includes(Number(semester)))
-    errors.push('Semester must be 1 or 2.');
-  if (module !== undefined) {
-    const m = module.trim();
-    if (!m)                       errors.push('Module code is required.');
-    else if (!MODULE_REGEX.test(m)) errors.push('Module must be 2–4 letters + 3–5 digits (e.g. CS3012).');
-  }
-  if (status !== undefined && !VALID_STATUS.includes(status))
-    errors.push(`Status must be one of: ${VALID_STATUS.join(', ')}.`);
-
-  const premium = isPremium === true || isPremium === 'true';
-  if (premium) {
-    const p = Number(price);
-    if (!price && price !== 0) errors.push('Price is required for premium resources.');
-    else if (isNaN(p))         errors.push('Price must be a valid number.');
-    else if (p < MIN_PRICE)    errors.push(`Price must be at least LKR ${MIN_PRICE}.`);
-    else if (p > MAX_PRICE)    errors.push(`Price must not exceed LKR ${MAX_PRICE}.`);
-    else if (!Number.isInteger(p)) errors.push('Price must be a whole number.');
-  }
-  return errors;
-};
+const QUESTION_MODERATION_STATUSES = ['active', 'resolved', 'deleted'];
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 router.get('/users', async (req, res) => {
@@ -262,19 +210,69 @@ router.delete('/resources/:id', async (req, res) => {
 // ─── Questions ────────────────────────────────────────────────────────────────
 router.get('/questions/reported', async (req, res) => {
   try {
-    const questions = await Question.find({ 'reports.0': { $exists: true } }).populate('author','name email');
+    const questions = await Question.find({
+      $or: [
+        { 'reports.0': { $exists: true } },
+        { status: 'reported' },
+      ],
+    })
+      .populate('author', 'name email')
+      .populate('reports.user', 'name email')
+      .populate('moderation.moderatedBy', 'name email')
+      .sort({ updatedAt: -1, createdAt: -1 });
     res.json({ success: true, questions });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
 
 router.put('/questions/:id/status', async (req, res) => {
   try {
-    const { status } = req.body;
-    const VALID_Q = ['active','moderated','removed'];
-    if (!status || !VALID_Q.includes(status))
-      return res.status(400).json({ success: false, message: `Status must be one of: ${VALID_Q.join(', ')}.` });
-    const question = await Question.findByIdAndUpdate(req.params.id, { status }, { new: true });
-    if (!question) return res.status(404).json({ success: false, message: 'Question not found.' });
+    const { status, moderationReason = '' } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid question ID' });
+    }
+
+    if (!QUESTION_MODERATION_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Status must be one of: ${QUESTION_MODERATION_STATUSES.join(', ')}`,
+      });
+    }
+
+    const cleanModerationReason = String(moderationReason || '').trim();
+
+    if (cleanModerationReason.length > 300) {
+      return res.status(400).json({
+        success: false,
+        message: 'Moderation reason must be 300 characters or less',
+      });
+    }
+
+    if (status !== 'active' && !cleanModerationReason) {
+      return res.status(400).json({
+        success: false,
+        message: 'Moderation reason is required for resolve or delete actions',
+      });
+    }
+
+    const question = await Question.findById(req.params.id);
+    if (!question) {
+      return res.status(404).json({ success: false, message: 'Question not found' });
+    }
+
+    question.status = status;
+    question.moderation = {
+      moderatedBy: req.user._id,
+      moderationReason: cleanModerationReason,
+      moderatedAt: new Date(),
+    };
+
+    if (status === 'active') {
+      question.moderation.moderationReason = cleanModerationReason || 'Report dismissed by admin';
+    }
+
+    await question.save();
+
     res.json({ success: true, question });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
