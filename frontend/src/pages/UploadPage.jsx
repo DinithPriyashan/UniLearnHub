@@ -340,10 +340,52 @@ export default function UploadPage() {
       await axios.post('/api/resources', data, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast.success('Resource uploaded! Pending admin approval.');
+      
+      toast.custom((t) => (
+        <div
+          onClick={() => { 
+            toast.dismiss(t.id); 
+            navigate('/notifications'); 
+          }}
+          className="max-w-xs w-full bg-gray-800/95 backdrop-blur-xl border border-white/10 text-white shadow-2xl rounded-2xl pointer-events-auto flex cursor-pointer transform transition-all hover:bg-gray-700/90 animate-slide-up"
+        >
+          <div className="flex-1 w-0 p-4">
+            <div className="flex items-start">
+              <div className="mt-1">
+                <div className="w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.6)]" />
+              </div>
+              <div className="ml-3 flex-1">
+                <p className="text-sm font-bold text-white">Upload Successful</p>
+                <p className="mt-1 text-xs text-gray-300">Resource uploaded! Pending admin approval.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ), { duration: 4000 });
+      
       navigate('/resources');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Upload failed');
+      toast.custom((t) => (
+        <div
+          onClick={() => { 
+            toast.dismiss(t.id); 
+            navigate('/notifications'); 
+          }}
+          className="max-w-xs w-full bg-gray-800/95 backdrop-blur-xl border border-white/10 text-white shadow-2xl rounded-2xl pointer-events-auto flex cursor-pointer transform transition-all hover:bg-gray-700/90 animate-slide-up"
+        >
+          <div className="flex-1 w-0 p-4">
+            <div className="flex items-start">
+              <div className="mt-1">
+                <div className="w-2 h-2 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.6)]" />
+              </div>
+              <div className="ml-3 flex-1">
+                <p className="text-sm font-bold text-white">Upload Failed</p>
+                <p className="mt-1 text-xs text-gray-300">{err.response?.data?.message || 'Upload failed'}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ), { duration: 4000 });
     } finally {
       setLoading(false);
     }
