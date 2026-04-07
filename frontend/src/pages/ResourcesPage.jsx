@@ -134,7 +134,6 @@ function ScrollReveal({ children, className = '', delay = 0, direction = 'up' })
 function TiltCard({ children, className = '', intensity = 10 }) {
   const cardRef = useRef(null);
   const [transform, setTransform] = useState('');
-  const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
 
   const handleMouseMove = useCallback((e) => {
     if (!cardRef.current) return;
@@ -144,12 +143,10 @@ function TiltCard({ children, className = '', intensity = 10 }) {
     const rotateX = (0.5 - y) * intensity;
     const rotateY = (x - 0.5) * intensity;
     setTransform(`perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`);
-    setGlare({ x: x * 100, y: y * 100, opacity: 0.15 });
   }, [intensity]);
 
   const handleMouseLeave = useCallback(() => {
     setTransform('perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)');
-    setGlare({ x: 50, y: 50, opacity: 0 });
   }, []);
 
   return (
@@ -161,12 +158,6 @@ function TiltCard({ children, className = '', intensity = 10 }) {
       style={{ transform, transformStyle: 'preserve-3d' }}
     >
       {children}
-      <div
-        className="absolute inset-0 rounded-2xl pointer-events-none transition-opacity duration-300"
-        style={{
-          background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(255,255,255,${glare.opacity}), transparent 50%)`,
-        }}
-      />
     </div>
   );
 }
@@ -289,7 +280,6 @@ const ResourceCard = ({ r, cart, addToCart, isPurchased, index }) => {
   const ts = TYPE_STYLE[r.type] || TYPE_STYLE.other;
   const stripColor = STRIP_COLORS[r.type] || STRIP_COLORS.other;
   const alreadyInCart = cart.some(c => c._id === r._id);
-  const [isHovered, setIsHovered] = useState(false);
 
   return (
     <ScrollReveal delay={index * 50}>
@@ -298,13 +288,9 @@ const ResourceCard = ({ r, cart, addToCart, isPurchased, index }) => {
           className="group relative bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60
             flex flex-col overflow-hidden shadow-lg hover:shadow-2xl
             transition-all duration-500 h-full"
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
         >
           {/* Animated gradient border */}
-          <div className={`absolute inset-0 rounded-3xl p-[1px] bg-gradient-to-br ${ts.gradient} opacity-0 
-            group-hover:opacity-100 transition-opacity duration-500 -z-10`} />
-          
+       
           {/* Gradient top strip */}
           <div className={`h-1.5 w-full bg-gradient-to-r ${stripColor} relative overflow-hidden`}>
             <div className="absolute inset-0 animate-shimmer-bar" />
@@ -701,7 +687,7 @@ export default function ResourcesPage() {
               <div className="flex flex-wrap items-center gap-3 mt-10">
                 <div className="flex gap-2 overflow-x-auto pb-2 flex-1
                   scrollbar-thin scrollbar-thumb-violet-200 scrollbar-track-transparent">
-                  {TYPE_TABS.map((tab, i) => (
+                  {TYPE_TABS.map((tab) => (
                     <MagneticButton
                       key={tab.value}
                       onClick={() => handleTypeTab(tab.value)}
