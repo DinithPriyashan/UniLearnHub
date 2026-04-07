@@ -176,7 +176,6 @@ function SmartTagSection({
 
   return (
     <div className="space-y-4">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-violet-100 to-fuchsia-100 flex items-center justify-center">
@@ -203,7 +202,6 @@ function SmartTagSection({
         </div>
       </div>
 
-      {/* Info Box */}
       <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 border border-violet-200/60">
         <Sparkles size={16} className="text-violet-500 shrink-0 mt-0.5 animate-pulse" />
         <div className="text-sm">
@@ -216,7 +214,6 @@ function SmartTagSection({
         </div>
       </div>
 
-      {/* Limit Warning */}
       {hasReachedLimit && (
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 animate-slide-down">
           <Info size={12} className="text-amber-600 shrink-0" />
@@ -226,7 +223,6 @@ function SmartTagSection({
         </div>
       )}
 
-      {/* Selected Tags */}
       {selectedTags.length > 0 && (
         <div className="flex flex-wrap gap-2 animate-slide-down">
           {selectedTags.map(t => (
@@ -240,7 +236,6 @@ function SmartTagSection({
         </div>
       )}
 
-      {/* AI Suggestions */}
       {(loadingTags || availableSuggestions.length > 0) && (
         <div className="p-5 bg-gradient-to-br from-violet-50/80 via-fuchsia-50/50 to-pink-50/30 border border-violet-200/60 rounded-2xl space-y-3 animate-slide-down">
           <div className="flex items-center justify-between">
@@ -290,7 +285,6 @@ function SmartTagSection({
         </div>
       )}
 
-      {/* No suggestions hint */}
       {!loadingTags && !hasContent && selectedTags.length === 0 && suggestedTags.length === 0 && (
         <div className="flex items-start gap-2 p-3 bg-violet-50 border border-dashed border-violet-200 rounded-xl">
           <Info size={13} className="text-violet-400 shrink-0 mt-0.5" />
@@ -300,7 +294,6 @@ function SmartTagSection({
         </div>
       )}
 
-      {/* Custom Tag Input */}
       <div className="space-y-2">
         <label className="text-xs text-slate-500 font-medium flex items-center gap-1">
           <Tag size={10} />
@@ -371,7 +364,7 @@ export default function UploadPage() {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // AUTO TAG SUGGESTION - MAIN LOGIC
+  // AUTO TAG SUGGESTION
   // ═══════════════════════════════════════════════════════════════════════════
 
   const fetchTagSuggestions = useCallback(async (forceRefresh = false) => {
@@ -379,43 +372,28 @@ export default function UploadPage() {
     const trimmedModule = form.module.trim();
     const trimmedDescription = form.description.trim();
 
-    console.log('🔍 Fetch Check:', {
-      title: trimmedTitle,
-      module: trimmedModule,
-      description: trimmedDescription.substring(0, 50)
-    });
-
-    // Need at least some content
     if (!trimmedTitle && !trimmedModule && !trimmedDescription) {
-      console.log('❌ No content - skipping fetch');
       setSuggestedTags([]);
       return;
     }
 
-    // Check if content changed
     const hasChanged =
       trimmedTitle !== lastFetchRef.current.title ||
       trimmedModule !== lastFetchRef.current.module ||
       trimmedDescription !== lastFetchRef.current.description;
 
-    if (!forceRefresh && !hasChanged) {
-      console.log('⏭️ Content unchanged - skipping fetch');
-      return;
-    }
+    if (!forceRefresh && !hasChanged) return;
 
-    // Update reference
     lastFetchRef.current = {
       title: trimmedTitle,
       module: trimmedModule,
       description: trimmedDescription,
     };
 
-    console.log('🚀 Fetching tag suggestions...');
     setLoadingTags(true);
 
     try {
-      const token = localStorage.getItem('token');
-
+      const token = localStorage.getItem('unilearn_token') || localStorage.getItem('token');
       const response = await axios.post(
         '/api/resources/suggest-tags',
         {
@@ -426,73 +404,46 @@ export default function UploadPage() {
         {
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
           },
           timeout: 15000,
         }
       );
 
-      console.log('✅ Response received:', response.data);
-
       const tags = Array.isArray(response.data.tags) ? response.data.tags : [];
       setSuggestedTags(tags);
 
-      if (tags.length > 0) {
-        console.log('🏷️ Suggested tags:', tags);
-        if (!forceRefresh) {
-          toast.success(`✨ ${tags.length} smart tags suggested!`, {
-            icon: '🏷️',
-            duration: 2000,
-          });
-        }
-      } else {
-        console.log('⚠️ No tags returned');
+      if (tags.length > 0 && !forceRefresh) {
+        toast.success(`✨ ${tags.length} smart tags suggested!`, {
+          icon: '🏷️',
+          duration: 2000,
+        });
       }
     } catch (error) {
       console.error('❌ Tag suggestion error:', error);
-
-      if (error.response?.status === 401) {
-        toast.error('Please login to use tag suggestions.');
-      } else if (error.code === 'ECONNABORTED') {
-        toast.error('Request timeout. Please try again.');
-      } else if (error.code === 'ERR_NETWORK') {
-        toast.error('Cannot connect to server. Make sure backend is running.');
-      } else {
-        console.error('Error details:', error.response?.data);
-      }
-
       setSuggestedTags([]);
     } finally {
       setLoadingTags(false);
     }
   }, [form.title, form.module, form.description]);
 
-  // Debounced fetch - triggers automatically when user types
   useEffect(() => {
-    console.log('📝 Content changed, scheduling fetch...');
-
-    // Clear previous timeout
     if (tagDebounceRef.current) {
       clearTimeout(tagDebounceRef.current);
     }
 
-    // Set new timeout
     tagDebounceRef.current = setTimeout(() => {
-      console.log('⏰ Debounce timeout complete - fetching now');
       fetchTagSuggestions();
-    }, 1500); // Wait 1.5 seconds after user stops typing
+    }, 1500);
 
-    // Cleanup
     return () => {
       if (tagDebounceRef.current) {
         clearTimeout(tagDebounceRef.current);
       }
     };
-  }, [form.title, form.module, form.description]); // Re-run when these change
+  }, [form.title, form.module, form.description]);
 
-  // Manual refresh
   const handleRefreshTags = () => {
-    console.log('🔄 Manual refresh triggered');
     fetchTagSuggestions(true);
     toast.success('Refreshing tag suggestions...', { icon: '🔄' });
   };
@@ -529,6 +480,8 @@ export default function UploadPage() {
     if (!err) {
       setFile(f);
       toast.success('File uploaded!', { icon: '📄' });
+    } else {
+      toast.error(err);
     }
   };
 
@@ -561,30 +514,67 @@ export default function UploadPage() {
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // FORM SUBMIT
+  // ENHANCED FORM SUBMIT WITH BETTER ERROR HANDLING
   // ═══════════════════════════════════════════════════════════════════════════
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    console.log('📤 Starting upload process...');
+    console.log('Form data:', {
+      title: form.title,
+      module: form.module,
+      faculty: form.faculty,
+      type: form.type,
+      isPremium: form.isPremium,
+      price: form.price,
+      tags: form.tags,
+      fileSize: file?.size,
+      fileName: file?.name,
+    });
+
+    // Validation checks
     if (!file) {
-      toast.error('Please select a file.');
+      toast.error('Please select a file to upload.');
       return;
     }
+
     if (fileErr) {
       toast.error(fileErr);
       return;
     }
+
     if (!form.faculty) {
       toast.error('Please select a faculty.');
       return;
     }
+
     if (!form.title.trim()) {
       toast.error('Please enter a title.');
       return;
     }
+
     if (!form.module.trim()) {
       toast.error('Please enter a module code.');
+      return;
+    }
+
+    // Validate module format
+    if (!/^[A-Z]{2}[0-9]{4}$/.test(form.module)) {
+      toast.error('Invalid module code format. Use 2 letters + 4 digits (e.g. CS3012)');
+      return;
+    }
+
+    if (form.isPremium && (!form.price || parseFloat(form.price) <= 0)) {
+      toast.error('Please enter a valid price for premium resources.');
+      return;
+    }
+
+    // Check authentication
+    const token = localStorage.getItem('unilearn_token') || localStorage.getItem('token');
+    if (!token) {
+      toast.error('Please login to upload resources.');
+      navigate('/login');
       return;
     }
 
@@ -593,6 +583,8 @@ export default function UploadPage() {
 
     try {
       const data = new FormData();
+      
+      // Add all form fields
       data.append('title', form.title.trim());
       data.append('description', form.description.trim());
       data.append('type', form.type);
@@ -601,33 +593,85 @@ export default function UploadPage() {
       data.append('semester', form.semester);
       data.append('module', form.module.trim().toUpperCase());
       data.append('isPremium', form.isPremium);
-      data.append('price', form.price || '0');
+      data.append('price', form.isPremium ? form.price : '0');
 
+      // Add tags
       form.tags.forEach(t => data.append('moduleTags', t));
+      
+      // Add file
       data.append('file', file);
 
-      const token = localStorage.getItem('token');
+      console.log('📦 Sending data to server...');
 
-      await axios.post('/api/resources', data, {
+      const response = await axios.post('/api/resources', data, {
         headers: {
-          'Content-Type': 'multipart/form-data',
-          'Authorization': `Bearer ${token}`,
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
-        onUploadProgress: (ev) => {
-          if (ev.total) {
-            setProgress(Math.round((ev.loaded * 100) / ev.total));
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const percentCompleted = Math.round(
+              (progressEvent.loaded * 100) / progressEvent.total
+            );
+            setProgress(percentCompleted);
+            console.log(`📊 Upload progress: ${percentCompleted}%`);
           }
         },
+        timeout: 120000, // 2 minutes timeout
       });
 
+      console.log('✅ Upload successful:', response.data);
+
       toast.success('🎉 Resource uploaded successfully! Pending admin approval.', {
-        duration: 4000,
+        duration: 5000,
       });
-      navigate('/resources');
+      
+      // Navigate after short delay
+      setTimeout(() => {
+        navigate('/resources');
+      }, 1500);
+
     } catch (err) {
-      console.error('Upload error:', err);
-      toast.error(err.response?.data?.message || 'Upload failed. Please try again.');
+      console.error('❌ Upload error:', err);
+      console.error('Error details:', {
+        message: err.message,
+        response: err.response?.data,
+        status: err.response?.status,
+        code: err.code,
+      });
+
+      let errorMessage = 'Upload failed. Please try again.';
+
+      if (err.code === 'ECONNABORTED') {
+        errorMessage = 'Upload timeout. The file might be too large or connection is slow.';
+      } else if (err.code === 'ERR_NETWORK') {
+        errorMessage = 'Network error. Please check your internet connection and ensure the backend server is running.';
+      } else if (err.response) {
+        // Server responded with error
+        switch (err.response.status) {
+          case 400:
+            errorMessage = err.response.data?.message || 'Invalid data provided. Please check all fields.';
+            break;
+          case 401:
+            errorMessage = 'Session expired. Please login again.';
+            setTimeout(() => navigate('/login'), 2000);
+            break;
+          case 403:
+            errorMessage = 'You do not have permission to upload resources.';
+            break;
+          case 413:
+            errorMessage = 'File is too large. Maximum size is 50MB.';
+            break;
+          case 500:
+            errorMessage = 'Server error. Please try again later or contact support.';
+            break;
+          default:
+            errorMessage = err.response.data?.message || `Upload failed with status ${err.response.status}`;
+        }
+      }
+
+      toast.error(errorMessage, { duration: 5000 });
       setProgress(0);
+
     } finally {
       setLoading(false);
     }
@@ -692,7 +736,6 @@ export default function UploadPage() {
             }}
           />
 
-          {/* Floating Badges */}
           <div className="absolute top-20 right-[8%]">
             <FloatingBadge icon={Shield} title="Quality Assured" subtitle="Admin verified" delay={0} />
           </div>
@@ -895,13 +938,36 @@ export default function UploadPage() {
                       Module <span className="text-pink-500">*</span>
                     </label>
                     <input
-                      className="w-full py-3.5 px-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 uppercase font-mono"
+                      className="w-full py-3.5 px-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 uppercase font-mono tracking-widest"
                       placeholder="CS3012"
                       required
                       value={form.module}
-                      onChange={e => set('module', e.target.value.toUpperCase())}
+                      onChange={e => {
+                        const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                        const letters = raw.slice(0, 2).replace(/[^A-Z]/g, '');
+                        const digits = raw.slice(2).replace(/[^0-9]/g, '').slice(0, 4);
+                        set('module', letters + digits);
+                      }}
                       maxLength={6}
                     />
+                    {form.module.length > 0 && (
+                      <p className={`text-xs mt-1.5 ${
+                        /^[A-Z]{2}[0-9]{4}$/.test(form.module)
+                          ? 'text-emerald-500'
+                          : 'text-amber-500'
+                      }`}>
+                        {/^[A-Z]{2}[0-9]{4}$/.test(form.module)
+                          ? '✓ Valid module code'
+                          : `Format: 2 letters + 4 digits (e.g. CS3012) — ${
+                              form.module.length < 2
+                                ? `${2 - form.module.length} letter(s) needed`
+                                : form.module.length < 6
+                                ? `${6 - form.module.length} digit(s) needed`
+                                : 'Invalid format'
+                            }`
+                        }
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1004,7 +1070,7 @@ export default function UploadPage() {
               </div>
             </div>
 
-            {/* Section 4: File Upload - MOVED TO BOTTOM */}
+            {/* Section 4: File Upload */}
             <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-xl shadow-pink-500/5 overflow-hidden">
               <div className="px-8 py-6 border-b border-slate-100 bg-gradient-to-r from-pink-50/50 via-rose-50/30 to-transparent">
                 <div className="flex items-center gap-4">

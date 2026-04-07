@@ -23,6 +23,8 @@ import {
   Rocket,
   Heart,
   Gem,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -130,6 +132,11 @@ function AnimatedCounter({ end, suffix = '' }) {
   const started = useRef(false);
 
   useEffect(() => {
+    started.current = false;
+    setCount(0);
+  }, [end]);
+
+  useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !started.current) {
@@ -164,6 +171,37 @@ function AnimatedCounter({ end, suffix = '' }) {
       {count.toLocaleString()}
       {suffix}
     </span>
+  );
+}
+
+// ─── Error State Component ────────────────────────────────────────────────────
+
+function ErrorState({ message, onRetry }) {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center">
+      <div className="text-center space-y-6 max-w-md mx-auto px-4">
+        <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-rose-100 to-pink-100 border border-rose-200 flex items-center justify-center shadow-xl shadow-rose-500/20">
+          <AlertCircle size={44} className="text-rose-500" />
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-2xl font-display font-bold text-slate-800">
+            Failed to Load Leaderboard
+          </h3>
+          <p className="text-slate-500 text-sm">
+            {message || 'Unable to fetch leaderboard data. Please try again.'}
+          </p>
+        </div>
+        <button
+          onClick={onRetry}
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl
+            bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white
+            font-bold shadow-xl shadow-violet-500/30 hover:shadow-2xl hover:shadow-violet-500/40
+            transition-all duration-300 hover:-translate-y-1"
+        >
+          <RefreshCw size={16} /> Try Again
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -221,6 +259,35 @@ function PodiumCard({ user, rank, category }) {
   const c = configs[rank];
   if (!user || !c) return null;
 
+  const getValue = () => {
+    switch (category) {
+      case 'active_participants':
+        return user.urgentAnswersCount || 0;
+      case 'answers':
+        return user.answersCount || 0;
+      case 'uploads':
+        return user.uploadsCount || 0;
+      default:
+        return user.points || 0;
+    }
+  };
+
+  const getLabel = () => {
+    switch (category) {
+      case 'active_participants':
+        return 'answers';
+      case 'answers':
+        return 'answers';
+      case 'uploads':
+        return 'uploads';
+      default:
+        return 'pts';
+    }
+  };
+
+  const value = getValue();
+  const label = getLabel();
+
   return (
     <ScrollReveal
       delay={rank === 1 ? 200 : rank === 2 ? 100 : 300}
@@ -265,12 +332,12 @@ function PodiumCard({ user, rank, category }) {
             {category === 'active_participants' ? (
               <>
                 <Zap size={12} className="text-fuchsia-500 fill-fuchsia-500" />
-                <AnimatedCounter end={user.urgentAnswersCount || 0} /> answers
+                <AnimatedCounter end={value} /> {label}
               </>
             ) : (
               <>
                 <Star size={12} className="text-violet-500 fill-violet-500" />
-                <AnimatedCounter end={user.points || 0} /> pts
+                <AnimatedCounter end={value} /> {label}
               </>
             )}
           </div>
@@ -331,6 +398,35 @@ function LeaderboardRow({ user, rank, index, category }) {
   const gradient =
     avatarGradients[rank - 1] || avatarGradients[rank % avatarGradients.length];
 
+  const getValue = () => {
+    switch (category) {
+      case 'active_participants':
+        return user.urgentAnswersCount || 0;
+      case 'answers':
+        return user.answersCount || 0;
+      case 'uploads':
+        return user.uploadsCount || 0;
+      default:
+        return user.points || 0;
+    }
+  };
+
+  const getLabel = () => {
+    switch (category) {
+      case 'active_participants':
+        return 'urgent ans';
+      case 'answers':
+        return 'answers';
+      case 'uploads':
+        return 'uploads';
+      default:
+        return 'points';
+    }
+  };
+
+  const value = getValue();
+  const label = getLabel();
+
   return (
     <ScrollReveal delay={index * 50}>
       <div
@@ -359,7 +455,7 @@ function LeaderboardRow({ user, rank, index, category }) {
             {user.name || 'Unknown User'}
           </div>
           <div className="text-slate-400 text-xs mt-1 truncate">
-            {user.faculty || 'Student'}
+            {user.faculty || 'Student'} {user.year ? `• Year ${user.year}` : ''}
           </div>
         </div>
 
@@ -386,16 +482,16 @@ function LeaderboardRow({ user, rank, index, category }) {
 
         <div className="text-right shrink-0">
           <div className="font-display font-black text-slate-800 text-lg">
-            {category === 'active_participants' ? (user.urgentAnswersCount || 0) : (user.points?.toLocaleString() || 0)}
+            {value.toLocaleString()}
           </div>
           <div className="flex items-center gap-1 justify-end text-[10px] text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-fuchsia-600 font-bold mt-0.5">
             {category === 'active_participants' ? (
               <>
-                <Zap size={10} className="text-fuchsia-500 fill-fuchsia-500" /> urgent ans
+                <Zap size={10} className="text-fuchsia-500 fill-fuchsia-500" /> {label}
               </>
             ) : (
               <>
-                <Star size={10} className="text-violet-500 fill-violet-500" /> points
+                <Star size={10} className="text-violet-500 fill-violet-500" /> {label}
               </>
             )}
           </div>
@@ -511,29 +607,74 @@ function SkeletonRow({ index }) {
 export default function LeaderboardPage() {
   const [contributors, setContributors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [category, setCategory] = useState('monthly');
 
-  useEffect(() => {
+  const fetchLeaderboard = () => {
     setLoading(true);
+    setError(null);
+
+    console.log('🔄 Fetching leaderboard for category:', category);
 
     axios
       .get(`/api/analytics/summary?type=${category}`)
       .then((res) => {
-        const data = res.data.topContributors || [];
+        console.log('✅ API Response:', res.data);
+        
+        const data = res.data?.topContributors || [];
+        
+        if (!Array.isArray(data)) {
+          console.error('❌ Invalid data format:', data);
+          throw new Error('Invalid data format received from server');
+        }
 
-        const awarded = data
-          .filter((u) => u.badges?.length > 0)
-          .sort((a, b) => category === 'active_participants' ? ((b.urgentAnswersCount || 0) - (a.urgentAnswersCount || 0)) : ((b.points || 0) - (a.points || 0)));
+        console.log('👥 Contributors:', data);
 
-        const normal = data
-          .filter((u) => !u.badges?.length)
-          .sort((a, b) => category === 'active_participants' ? ((b.urgentAnswersCount || 0) - (a.urgentAnswersCount || 0)) : ((b.points || 0) - (a.points || 0)));
+        // Sort based on category
+        const sortedData = [...data].sort((a, b) => {
+          switch (category) {
+            case 'active_participants':
+              return (b.urgentAnswersCount || 0) - (a.urgentAnswersCount || 0);
+            case 'answers':
+              return (b.answersCount || 0) - (a.answersCount || 0);
+            case 'uploads':
+              return (b.uploadsCount || 0) - (a.uploadsCount || 0);
+            default:
+              return (b.points || 0) - (a.points || 0);
+          }
+        });
 
-        setContributors([...awarded, ...normal]);
+        // Separate awarded and normal users
+        const awarded = sortedData.filter((u) => u.badges?.length > 0);
+        const normal = sortedData.filter((u) => !u.badges?.length);
+
+        const finalList = [...awarded, ...normal];
+        console.log('✅ Final sorted list:', finalList);
+        
+        setContributors(finalList);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        console.error('❌ API Error:', err);
+        console.error('Error details:', {
+          message: err.message,
+          response: err.response?.data,
+          status: err.response?.status,
+        });
+        
+        const errorMessage = err.response?.data?.message 
+          || err.message 
+          || 'Network error occurred';
+        
+        setError(errorMessage);
+        setLoading(false);
+        toast.error(`Failed to load leaderboard: ${errorMessage}`);
+      });
+  };
+
+  useEffect(() => {
+    fetchLeaderboard();
   }, [category]);
 
   const handleEarnPoints = () => {
@@ -543,7 +684,86 @@ export default function LeaderboardPage() {
   };
 
   const topThree = contributors.slice(0, 3);
-  const totalPoints = contributors.reduce((sum, c) => sum + (c.points || 0), 0);
+  
+  const getTotal = () => {
+    switch (category) {
+      case 'active_participants':
+        return contributors.reduce((sum, c) => sum + (c.urgentAnswersCount || 0), 0);
+      case 'answers':
+        return contributors.reduce((sum, c) => sum + (c.answersCount || 0), 0);
+      case 'uploads':
+        return contributors.reduce((sum, c) => sum + (c.uploadsCount || 0), 0);
+      default:
+        return contributors.reduce((sum, c) => sum + (c.points || 0), 0);
+    }
+  };
+
+  const getTotalLabel = () => {
+    switch (category) {
+      case 'active_participants':
+        return 'Total Urgent Answers';
+      case 'answers':
+        return 'Total Answers';
+      case 'uploads':
+        return 'Total Uploads';
+      default:
+        return 'Total Points';
+    }
+  };
+
+  const getTopLabel = () => {
+    switch (category) {
+      case 'active_participants':
+        return 'Top Urgent Answers';
+      case 'answers':
+        return 'Top Answers';
+      case 'uploads':
+        return 'Top Uploads';
+      default:
+        return 'Top Score';
+    }
+  };
+
+  const getTopValue = () => {
+    if (contributors.length === 0) return 0;
+    switch (category) {
+      case 'active_participants':
+        return contributors[0]?.urgentAnswersCount || 0;
+      case 'answers':
+        return contributors[0]?.answersCount || 0;
+      case 'uploads':
+        return contributors[0]?.uploadsCount || 0;
+      default:
+        return contributors[0]?.points || 0;
+    }
+  };
+
+  const totalValue = getTotal();
+  const totalLabel = getTotalLabel();
+  const topLabel = getTopLabel();
+  const topValue = getTopValue();
+
+  // Show error state
+  if (error && !loading) {
+    return (
+      <>
+        <style>{`
+          @keyframes float3d {
+            0%, 100% { transform: translateY(0px) rotateX(0deg) rotateY(0deg); }
+            25% { transform: translateY(-12px) rotateX(2deg) rotateY(3deg); }
+            50% { transform: translateY(-6px) rotateX(-1deg) rotateY(-2deg); }
+            75% { transform: translateY(-15px) rotateX(1deg) rotateY(1deg); }
+          }
+        `}</style>
+        <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
+          <div className="relative overflow-hidden">
+            <GradientOrbs />
+            <ErrorState message={error} onRetry={fetchLeaderboard} />
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -663,10 +883,11 @@ export default function LeaderboardPage() {
                   <button
                     key={cat}
                     onClick={() => setCategory(cat)}
-                    className={`px-4 py-2 rounded-full text-sm capitalize transition ${
+                    disabled={loading}
+                    className={`px-5 py-2.5 rounded-full text-sm font-semibold capitalize transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${
                       category === cat
-                        ? 'bg-violet-600 text-white shadow'
-                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                        ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/30'
+                        : 'bg-white text-slate-600 border-2 border-slate-200 hover:border-violet-300 hover:bg-slate-50'
                     }`}
                   >
                     {cat.replace('_', ' ')}
@@ -688,15 +909,15 @@ export default function LeaderboardPage() {
                     },
                     {
                       icon: Star,
-                      label: 'Total Points',
-                      value: totalPoints,
+                      label: totalLabel,
+                      value: totalValue,
                       gradient: 'from-fuchsia-500 to-pink-600',
                       border: 'border-fuchsia-200',
                     },
                     {
                       icon: category === 'active_participants' ? Zap : Trophy,
-                      label: category === 'active_participants' ? 'Top Active' : 'Top Score',
-                      value: category === 'active_participants' ? (contributors[0]?.urgentAnswersCount || 0) : (contributors[0]?.points || 0),
+                      label: topLabel,
+                      value: topValue,
                       gradient: 'from-amber-500 to-orange-600',
                       border: 'border-amber-200',
                     },
@@ -913,15 +1134,6 @@ export default function LeaderboardPage() {
                 </div>
               </ScrollReveal>
             </div>
-          </div>
-
-          <div className="text-center">
-            <button
-              onClick={handleEarnPoints}
-              className="bg-emerald-500 text-white px-4 py-2 rounded-xl shadow hover:bg-emerald-600"
-            >
-              Simulate Earn Points 🎉
-            </button>
           </div>
         </div>
       </div>

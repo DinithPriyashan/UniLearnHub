@@ -7,7 +7,7 @@ import {
   XCircle, BarChart2, Star, Trash2, Sparkles,
   DollarSign, Clock, FileText, AlertTriangle,
   Download, Lock, Activity,
-  Search, CalendarDays, ChevronDown, Edit,
+  Search, CalendarDays, ChevronDown, Edit, Eye, // Added Eye here
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -536,46 +536,40 @@ function EditResourceModal({ resource, onClose, onSave }) {
                 onChange={e => setFormData({ ...formData, faculty: e.target.value })}
               />
             </div>
-           <div>
-  <label className="block text-sm font-semibold text-slate-700 mb-2">Module</label>
-  <input
-    type="text"
-    placeholder="CS1234"
-    maxLength={6}
-    className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 outline-none transition-all uppercase tracking-widest"
-    value={formData.module}
-    onChange={e => {
-      const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-      // First 2 chars: letters only
-      const letters = raw.slice(0, 2).replace(/[^A-Z]/g, '');
-
-      // Next 4 chars: digits only
-      const digits = raw.slice(2).replace(/[^0-9]/g, '').slice(0, 4);
-
-      setFormData({ ...formData, module: letters + digits });
-    }}
-  />
-  {/* Live validation hint */}
-  {formData.module.length > 0 && (
-    <p className={`text-xs mt-1.5 ${
-      /^[A-Z]{2}[0-9]{4}$/.test(formData.module)
-        ? 'text-emerald-500'
-        : 'text-amber-500'
-    }`}>
-      {/^[A-Z]{2}[0-9]{4}$/.test(formData.module)
-        ? '✓ Valid module code'
-        : `Format: 2 letters + 4 digits (e.g. CS1234) — ${
-            formData.module.length < 2
-              ? `${2 - formData.module.length} letter(s) needed`
-              : formData.module.length < 6
-              ? `${6 - formData.module.length} digit(s) needed`
-              : ''
-          }`
-      }
-    </p>
-  )}
-</div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Module</label>
+              <input
+                type="text"
+                placeholder="CS1234"
+                maxLength={6}
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 outline-none transition-all uppercase tracking-widest"
+                value={formData.module}
+                onChange={e => {
+                  const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                  const letters = raw.slice(0, 2).replace(/[^A-Z]/g, '');
+                  const digits = raw.slice(2).replace(/[^0-9]/g, '').slice(0, 4);
+                  setFormData({ ...formData, module: letters + digits });
+                }}
+              />
+              {formData.module.length > 0 && (
+                <p className={`text-xs mt-1.5 ${
+                  /^[A-Z]{2}[0-9]{4}$/.test(formData.module)
+                    ? 'text-emerald-500'
+                    : 'text-amber-500'
+                }`}>
+                  {/^[A-Z]{2}[0-9]{4}$/.test(formData.module)
+                    ? '✓ Valid module code'
+                    : `Format: 2 letters + 4 digits (e.g. CS1234) — ${
+                        formData.module.length < 2
+                          ? `${2 - formData.module.length} letter(s) needed`
+                          : formData.module.length < 6
+                          ? `${6 - formData.module.length} digit(s) needed`
+                          : ''
+                      }`
+                  }
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -690,7 +684,10 @@ export default function AdminPage() {
 
     axios.get(cfg.url)
       .then(res => cfg.setter(res.data[cfg.key] ?? res.data ?? []))
-      .catch(() => toast.error('Failed to load data'))
+      .catch((err) => {
+        console.error('Data fetch error:', err);
+        toast.error('Failed to load data');
+      })
       .finally(() => setLoading(false));
   }, [tab]);
 
