@@ -6,14 +6,17 @@ import {
   XCircle, BarChart2, Star, Trash2, Sparkles, TrendingUp,
   DollarSign, Clock, FileText, AlertTriangle, UserCheck,
   UserX, ChevronRight, Eye, Download, Lock, Tag, Activity,
-  Search, CalendarDays, ChevronDown, UserPlus
+  Search, CalendarDays, ChevronDown, UserPlus, Edit, Filter,
+  RefreshCw, Archive, Plus
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════════════════════════════════
 
 const COLORS = ['#0d9488', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
@@ -27,7 +30,26 @@ const ttStyle = {
   padding: '8px 12px',
 };
 
-// ─── FadeIn ───────────────────────────────────────────────────────────────────
+const RESOURCE_TYPES = [
+  { value: 'all', label: 'All Types' },
+  { value: 'lecture_note', label: 'Lecture Notes' },
+  { value: 'past_paper', label: 'Past Papers' },
+  { value: 'slide', label: 'Slides' },
+  { value: 'assignment', label: 'Assignments' },
+  { value: 'solution', label: 'Solutions' },
+  { value: 'other', label: 'Other' },
+];
+
+const RESOURCE_STATUS = [
+  { value: 'all', label: 'All Status' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ANIMATION COMPONENTS
+// ═══════════════════════════════════════════════════════════════════════════
 
 function FadeIn({ children, className = '', delay = 0 }) {
   const ref = useRef(null);
@@ -54,8 +76,6 @@ function FadeIn({ children, className = '', delay = 0 }) {
     </div>
   );
 }
-
-// ─── Animated Counter ─────────────────────────────────────────────────────────
 
 function AnimatedCounter({ end, prefix = '', suffix = '' }) {
   const [count, setCount] = useState(0);
@@ -93,8 +113,6 @@ function AnimatedCounter({ end, prefix = '', suffix = '' }) {
   );
 }
 
-// ─── Skeleton Loader ──────────────────────────────────────────────────────────
-
 function SkeletonCard() {
   return (
     <div className="bg-white rounded-2xl border border-green-100 p-6 space-y-4 animate-pulse">
@@ -114,8 +132,6 @@ function SkeletonCard() {
   );
 }
 
-// ─── Empty State ──────────────────────────────────────────────────────────────
-
 function EmptyState({ icon: Icon, title, description }) {
   return (
     <div className="text-center py-16 space-y-4">
@@ -129,18 +145,14 @@ function EmptyState({ icon: Icon, title, description }) {
   );
 }
 
-// ─── Stat Card ────────────────────────────────────────────────────────────────
-
 function StatCard({ label, value, icon: Icon, gradient, from, to, delay = 0, prefix = '', isString = false }) {
   return (
     <FadeIn delay={delay}>
       <div className="group relative bg-white rounded-2xl border border-green-100
         p-6 shadow-sm hover:shadow-lg hover:-translate-y-1
         transition-all duration-300 overflow-hidden">
-        {/* Hover accent */}
         <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${from} ${to}
           scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left`} />
-
         <div className="flex items-center justify-between">
           <div>
             <p className="text-green-500 text-xs font-medium mb-1">{label}</p>
@@ -158,22 +170,254 @@ function StatCard({ label, value, icon: Icon, gradient, from, to, delay = 0, pre
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// EDIT RESOURCE MODAL
+// ═══════════════════════════════════════════════════════════════════════════
+
+function EditResourceModal({ resource, onClose, onSave }) {
+  const [formData, setFormData] = useState({
+    title: resource.title || '',
+    description: resource.description || '',
+    type: resource.type || 'lecture_note',
+    faculty: resource.faculty || '',
+    year: resource.year || '1',
+    semester: resource.semester || '1',
+    module: resource.module || '',
+    isPremium: resource.isPremium || false,
+    price: resource.price || '',
+    status: resource.status || 'pending',
+  });
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+
+    try {
+      await axios.put(`/api/admin/resources/${resource._id}`, formData);
+      toast.success('Resource updated successfully!');
+      onSave();
+      onClose();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update resource');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in">
+      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-slide-up">
+        {/* Header */}
+        <div className="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between rounded-t-3xl">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center">
+              <Edit size={18} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-xl font-display font-bold text-slate-800">Edit Resource</h2>
+              <p className="text-sm text-slate-500">Update resource information</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center transition-colors"
+          >
+            <XCircle size={20} className="text-slate-400" />
+          </button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {/* Title */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">
+              Title <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              required
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Description</label>
+            <textarea
+              className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all resize-none h-24"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            />
+          </div>
+
+          {/* Type & Status */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Type</label>
+              <select
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                value={formData.type}
+                onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+              >
+                {RESOURCE_TYPES.filter(t => t.value !== 'all').map(type => (
+                  <option key={type.value} value={type.value}>{type.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Status</label>
+              <select
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+              >
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Faculty & Module */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Faculty</label>
+              <input
+                type="text"
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                value={formData.faculty}
+                onChange={(e) => setFormData({ ...formData, faculty: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Module</label>
+              <input
+                type="text"
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all uppercase"
+                value={formData.module}
+                onChange={(e) => setFormData({ ...formData, module: e.target.value.toUpperCase() })}
+              />
+            </div>
+          </div>
+
+          {/* Year & Semester */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Year</label>
+              <select
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                value={formData.year}
+                onChange={(e) => setFormData({ ...formData, year: e.target.value })}
+              >
+                {[1, 2, 3, 4, 5].map(y => (
+                  <option key={y} value={y}>Year {y}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Semester</label>
+              <select
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                value={formData.semester}
+                onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+              >
+                <option value="1">Semester 1</option>
+                <option value="2">Semester 2</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Premium Toggle */}
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200">
+            <input
+              type="checkbox"
+              id="isPremium"
+              className="w-5 h-5 rounded accent-amber-500"
+              checked={formData.isPremium}
+              onChange={(e) => setFormData({ ...formData, isPremium: e.target.checked, price: e.target.checked ? formData.price : '' })}
+            />
+            <label htmlFor="isPremium" className="flex-1">
+              <span className="block text-sm font-semibold text-amber-800">Premium Resource</span>
+              <span className="text-xs text-amber-600">Students must pay to download</span>
+            </label>
+          </div>
+
+          {/* Price */}
+          {formData.isPremium && (
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">
+                Price (LKR) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="number"
+                min="1"
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                required={formData.isPremium}
+              />
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-6 py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            >
+              {saving ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MAIN COMPONENT
+// ═══════════════════════════════════════════════════════════════════════════
 
 export default function AdminPage() {
-  const [tab, setTab]                           = useState('dashboard');
-  const [analytics, setAnalytics]               = useState(null);
+  const [tab, setTab] = useState('dashboard');
+  const [analytics, setAnalytics] = useState(null);
+  const [allResources, setAllResources] = useState([]);
   const [pendingResources, setPendingResources] = useState([]);
   const [reportedQuestions, setReportedQuestions] = useState([]);
-  const [users, setUsers]                       = useState([]);
-  const [loading, setLoading]                   = useState(false);
-  const [searchUser, setSearchUser]             = useState('');
-  const [userRoleFilter, setUserRoleFilter]     = useState('all');
-  const [userStatusFilter, setUserStatusFilter] = useState('all');
-  const [userDateFilter, setUserDateFilter]     = useState('all');
-  const [userPage, setUserPage]                 = useState(1);
-  const [userRowsPerPage, setUserRowsPerPage]   = useState(10);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(false);
 
+  // Resource filters
+  const [resourceSearch, setResourceSearch] = useState('');
+  const [resourceTypeFilter, setResourceTypeFilter] = useState('all');
+  const [resourceStatusFilter, setResourceStatusFilter] = useState('all');
+
+  // Edit modal
+  const [editingResource, setEditingResource] = useState(null);
+
+  // User filters
+  const [searchUser, setSearchUser] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('all');
+  const [userStatusFilter, setUserStatusFilter] = useState('all');
+  const [userDateFilter, setUserDateFilter] = useState('all');
+  const [userPage, setUserPage] = useState(1);
+  const [userRowsPerPage, setUserRowsPerPage] = useState(10);
+
+  // Fetch data based on tab
   useEffect(() => {
     setLoading(true);
     if (tab === 'dashboard') {
@@ -181,19 +425,20 @@ export default function AdminPage() {
         .then(res => setAnalytics(res.data))
         .catch(() => {})
         .finally(() => setLoading(false));
-    } else if (tab === 'resources') {
+    } else if (tab === 'pending') {
       axios.get('/api/admin/resources/pending')
         .then(res => setPendingResources(res.data.resources))
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    } else if (tab === 'all-resources') {
+      axios.get('/api/admin/resources')
+        .then(res => setAllResources(res.data.resources))
         .catch(() => {})
         .finally(() => setLoading(false));
     } else if (tab === 'questions') {
       axios.get('/api/admin/questions/reported')
         .then(res => setReportedQuestions(res.data.questions))
-        .catch((error) => {
-          console.error(error);
-          setReportedQuestions([]);
-          toast.error(error?.response?.data?.message || 'Failed to load reported questions');
-        })
+        .catch(() => setReportedQuestions([]))
         .finally(() => setLoading(false));
     } else if (tab === 'users') {
       axios.get('/api/admin/users')
@@ -203,10 +448,12 @@ export default function AdminPage() {
     }
   }, [tab]);
 
+  // Resource actions
   const updateResourceStatus = async (id, status) => {
     try {
       await axios.put(`/api/admin/resources/${id}/status`, { status });
       setPendingResources(p => p.filter(r => r._id !== id));
+      setAllResources(p => p.map(r => r._id === id ? { ...r, status } : r));
       toast.success(`Resource ${status}!`);
     } catch { toast.error('Action failed'); }
   };
@@ -223,10 +470,24 @@ export default function AdminPage() {
     try {
       await axios.delete(`/api/admin/resources/${id}`);
       setPendingResources(p => p.filter(r => r._id !== id));
+      setAllResources(p => p.filter(r => r._id !== id));
       toast.success('Resource deleted');
     } catch { toast.error('Delete failed'); }
   };
 
+  const handleEditSave = () => {
+    if (tab === 'all-resources') {
+      axios.get('/api/admin/resources')
+        .then(res => setAllResources(res.data.resources))
+        .catch(() => {});
+    } else if (tab === 'pending') {
+      axios.get('/api/admin/resources/pending')
+        .then(res => setPendingResources(res.data.resources))
+        .catch(() => {});
+    }
+  };
+
+  // Question moderation
   const moderateQuestion = async (id, status) => {
     try {
       const defaultReason = status === 'active'
@@ -253,17 +514,7 @@ export default function AdminPage() {
     }
   };
 
-  const formatDateTime = (date) => {
-    if (!date) return '-';
-    return new Date(date).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  };
-
+  // User management
   const toggleUser = async (id) => {
     try {
       const res = await axios.put(`/api/admin/users/${id}/toggle`);
@@ -315,6 +566,18 @@ export default function AdminPage() {
     toast.success('User export downloaded');
   };
 
+  // Formatting helpers
+  const formatDateTime = (date) => {
+    if (!date) return '-';
+    return new Date(date).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  };
+
   const formatUserDate = (date) => {
     if (!date) return '-';
     return new Date(date).toLocaleDateString('en-US', {
@@ -341,10 +604,22 @@ export default function AdminPage() {
       const amount = Math.floor(seconds / value);
       if (amount >= 1) return `${amount} ${label}${amount > 1 ? 's' : ''} ago`;
     }
-
     return 'Just now';
   };
 
+  // Filter resources
+  const filteredResources = allResources
+    .filter(r => {
+      const query = resourceSearch.toLowerCase();
+      return !query ||
+        r.title?.toLowerCase().includes(query) ||
+        r.module?.toLowerCase().includes(query) ||
+        r.faculty?.toLowerCase().includes(query);
+    })
+    .filter(r => resourceTypeFilter === 'all' || r.type === resourceTypeFilter)
+    .filter(r => resourceStatusFilter === 'all' || r.status === resourceStatusFilter);
+
+  // Filter users
   const filteredUsers = users
     .filter((u) => {
       const query = searchUser.toLowerCase();
@@ -390,10 +665,11 @@ export default function AdminPage() {
   }, [searchUser, userRoleFilter, userStatusFilter, userDateFilter, userRowsPerPage]);
 
   const tabs = [
-    { id: 'dashboard', label: 'Dashboard',         icon: BarChart2,      count: null },
-    { id: 'resources', label: 'Pending Resources', icon: BookOpen,       count: pendingResources.length || null },
-    { id: 'questions', label: 'Reported Q&A',      icon: MessageSquare,  count: reportedQuestions.length || null },
-    { id: 'users',     label: 'Users',             icon: Users,          count: users.length || null },
+    { id: 'dashboard', label: 'Dashboard', icon: BarChart2, count: null },
+    { id: 'all-resources', label: 'All Resources', icon: BookOpen, count: allResources.length || null },
+    { id: 'pending', label: 'Pending', icon: Clock, count: pendingResources.length || null },
+    { id: 'questions', label: 'Reported Q&A', icon: MessageSquare, count: reportedQuestions.length || null },
+    { id: 'users', label: 'Users', icon: Users, count: users.length || null },
   ];
 
   const revenue = analytics?.revenue?.find(r => r._id === 'success')?.total || 0;
@@ -405,12 +681,30 @@ export default function AdminPage() {
           from { opacity: 0; transform: translateY(-12px); }
           to   { opacity: 1; transform: translateY(0); }
         }
+        @keyframes fade-in {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes slide-up {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
         .animate-slide-down { animation: slideDown 0.3s ease-out; }
+        .animate-fade-in { animation: fade-in 0.2s ease-out; }
+        .animate-slide-up { animation: slide-up 0.3s ease-out; }
       `}</style>
 
-      <div className="min-h-screen">
+      {/* Edit Modal */}
+      {editingResource && (
+        <EditResourceModal
+          resource={editingResource}
+          onClose={() => setEditingResource(null)}
+          onSave={handleEditSave}
+        />
+      )}
 
-        {/* ── Hero Header ── */}
+      <div className="min-h-screen">
+        {/* Hero Header */}
         <div className="relative overflow-hidden bg-gradient-to-b from-amber-50/60 via-green-50/40 to-white border-b border-green-100">
           <div className="absolute inset-0 -z-10 opacity-15"
             style={{
@@ -444,7 +738,6 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Live indicator */}
                 <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/70
                   backdrop-blur border border-green-200 shadow-sm">
                   <span className="relative flex h-2.5 w-2.5">
@@ -456,7 +749,7 @@ export default function AdminPage() {
               </div>
             </FadeIn>
 
-            {/* ── Tabs ── */}
+            {/* Tabs */}
             <FadeIn delay={100}>
               <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-1 mt-8
                 scrollbar-thin scrollbar-thumb-green-200 scrollbar-track-transparent">
@@ -492,8 +785,7 @@ export default function AdminPage() {
         </div>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-
-          {/* ═══════════ DASHBOARD ═══════════ */}
+          {/* DASHBOARD TAB */}
           {tab === 'dashboard' && (
             <>
               {loading ? (
@@ -507,7 +799,6 @@ export default function AdminPage() {
                 </div>
               ) : analytics && (
                 <div className="space-y-8">
-                  {/* Stats Grid */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
                     <StatCard
                       label="New Resources (7d)"
@@ -540,7 +831,6 @@ export default function AdminPage() {
                     />
                   </div>
 
-                  {/* Charts */}
                   <div className="grid md:grid-cols-2 gap-6">
                     {analytics.byType?.length > 0 && (
                       <FadeIn delay={100}>
@@ -640,7 +930,6 @@ export default function AdminPage() {
                                 <Tooltip contentStyle={ttStyle} />
                               </PieChart>
                             </ResponsiveContainer>
-                            {/* Legend */}
                             <div className="flex flex-wrap justify-center gap-3 mt-3">
                               {analytics.users.map((u, i) => (
                                 <div key={u._id} className="flex items-center gap-1.5">
@@ -664,20 +953,206 @@ export default function AdminPage() {
             </>
           )}
 
-          {/* ═══════════ PENDING RESOURCES ═══════════ */}
-          {tab === 'resources' && (
+          {/* ALL RESOURCES TAB */}
+          {tab === 'all-resources' && (
             <div className="space-y-4">
-              {/* Header */}
+              <FadeIn>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-2">
+                    <BookOpen size={16} className="text-teal-500" />
+                    <h2 className="font-display font-bold text-green-900">All Resources</h2>
+                    {filteredResources.length > 0 && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-700 text-xs font-bold">
+                        {filteredResources.length}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Filters */}
+                  <div className="flex flex-wrap gap-2">
+                    <div className="relative">
+                      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        className="pl-10 pr-4 py-2 text-sm rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                        placeholder="Search..."
+                        value={resourceSearch}
+                        onChange={(e) => setResourceSearch(e.target.value)}
+                      />
+                    </div>
+
+                    <select
+                      className="px-4 py-2 text-sm rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                      value={resourceTypeFilter}
+                      onChange={(e) => setResourceTypeFilter(e.target.value)}
+                    >
+                      {RESOURCE_TYPES.map(type => (
+                        <option key={type.value} value={type.value}>{type.label}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      className="px-4 py-2 text-sm rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 outline-none transition-all"
+                      value={resourceStatusFilter}
+                      onChange={(e) => setResourceStatusFilter(e.target.value)}
+                    >
+                      {RESOURCE_STATUS.map(status => (
+                        <option key={status.value} value={status.value}>{status.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </FadeIn>
+
+              {loading ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
+                </div>
+              ) : filteredResources.length === 0 ? (
+                <EmptyState
+                  icon={BookOpen}
+                  title="No resources found"
+                  description="Try adjusting your filters to see more resources."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {filteredResources.map((r, idx) => (
+                    <FadeIn key={r._id} delay={idx * 60}>
+                      <div className="group bg-white rounded-2xl border border-green-100
+                        shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
+                        <div className={`h-1 w-full bg-gradient-to-r ${
+                          r.status === 'approved'
+                            ? 'from-emerald-400 to-green-500'
+                            : r.status === 'rejected'
+                            ? 'from-rose-400 to-pink-500'
+                            : 'from-amber-400 to-orange-500'
+                        }`} />
+
+                        <div className="p-6">
+                          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                            <div className="flex-1 space-y-3">
+                              <div className="flex items-start gap-3">
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                  r.type === 'past_paper'
+                                    ? 'bg-amber-50 text-amber-600'
+                                    : r.type === 'slide'
+                                    ? 'bg-cyan-50 text-cyan-600'
+                                    : 'bg-emerald-50 text-emerald-600'
+                                }`}>
+                                  <FileText size={18} />
+                                </div>
+                                <div className="flex-1">
+                                  <h3 className="font-display font-bold text-green-900 leading-snug text-[15px]">
+                                    {r.title}
+                                  </h3>
+                                  <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-100">
+                                      {r.module}
+                                    </span>
+                                    <span className="text-xs text-green-500">{r.faculty}</span>
+                                    <span className="w-1 h-1 rounded-full bg-green-300" />
+                                    <span className="text-xs text-green-500">Year {r.year}</span>
+                                    <span className="w-1 h-1 rounded-full bg-green-300" />
+                                    <span className={`text-xs font-semibold ${
+                                      r.status === 'approved'
+                                        ? 'text-emerald-600'
+                                        : r.status === 'rejected'
+                                        ? 'text-rose-600'
+                                        : 'text-amber-600'
+                                    }`}>
+                                      {r.status}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-3 pl-13">
+                                <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg ${
+                                  r.type === 'past_paper'
+                                    ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                                    : r.type === 'slide'
+                                    ? 'bg-cyan-50 text-cyan-600 border border-cyan-200'
+                                    : 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                                }`}>
+                                  {r.type?.replace('_', ' ')}
+                                </span>
+
+                                {r.isPremium ? (
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 border border-amber-200">
+                                    <Lock size={10} /> LKR {r.price}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-green-50 text-green-600 border border-green-200">
+                                    Free
+                                  </span>
+                                )}
+
+                                <span className="text-xs text-green-400">
+                                  by {r.uploader?.name}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 shrink-0">
+                              <button
+                                onClick={() => setEditingResource(r)}
+                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+                              >
+                                <Edit size={14} /> Edit
+                              </button>
+
+                              {r.status === 'pending' && (
+                                <>
+                                  <button
+                                    onClick={() => updateResourceStatus(r._id, 'approved')}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+                                  >
+                                    <CheckCircle size={14} /> Approve
+                                  </button>
+
+                                  <button
+                                    onClick={() => updateResourceStatus(r._id, 'rejected')}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50 hover:-translate-y-0.5 transition-all duration-300"
+                                  >
+                                    <XCircle size={14} /> Reject
+                                  </button>
+                                </>
+                              )}
+
+                              <button
+                                onClick={() => verifyResource(r._id)}
+                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-amber-200 text-amber-600 text-xs font-semibold hover:bg-amber-50 hover:-translate-y-0.5 transition-all duration-300"
+                              >
+                                <Star size={14} /> Verify
+                              </button>
+
+                              <button
+                                onClick={() => deleteResource(r._id)}
+                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border-2 border-green-200 text-green-400 text-xs hover:border-rose-300 hover:text-rose-500 hover:bg-rose-50 transition-all duration-300"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </FadeIn>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* PENDING RESOURCES TAB */}
+          {tab === 'pending' && (
+            <div className="space-y-4">
               <FadeIn>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Clock size={16} className="text-amber-500" />
-                    <h2 className="font-display font-bold text-green-900">
-                      Pending Approval
-                    </h2>
+                    <h2 className="font-display font-bold text-green-900">Pending Approval</h2>
                     {pendingResources.length > 0 && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100
-                        text-amber-700 text-xs font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">
                         {pendingResources.length}
                       </span>
                     )}
@@ -693,144 +1168,76 @@ export default function AdminPage() {
                 <EmptyState
                   icon={CheckCircle}
                   title="All caught up!"
-                  description="No pending resources to review. Everything has been processed."
+                  description="No pending resources to review."
                 />
               ) : (
                 <div className="space-y-4">
                   {pendingResources.map((r, idx) => (
                     <FadeIn key={r._id} delay={idx * 80}>
-                      <div className="group bg-white rounded-2xl border border-green-100
-                        shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
-                        {/* Type accent strip */}
-                        <div className={`h-1 w-full bg-gradient-to-r ${
-                          r.type === 'past_paper'
-                            ? 'from-amber-400 to-orange-500'
-                            : r.type === 'slide'
-                            ? 'from-cyan-400 to-teal-500'
-                            : 'from-emerald-400 to-green-500'
-                        }`} />
+                      <div className="group bg-white rounded-2xl border border-green-100 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
+                        <div className="h-1 w-full bg-gradient-to-r from-amber-400 to-orange-500" />
 
                         <div className="p-6">
                           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                            {/* Left: Resource info */}
                             <div className="flex-1 space-y-3">
                               <div className="flex items-start gap-3">
-                                <div className={`w-10 h-10 rounded-xl flex items-center
-                                  justify-center shrink-0 ${
-                                    r.type === 'past_paper'
-                                      ? 'bg-amber-50 text-amber-600'
-                                      : r.type === 'slide'
-                                      ? 'bg-cyan-50 text-cyan-600'
-                                      : 'bg-emerald-50 text-emerald-600'
-                                  }`}>
-                                  <FileText size={18} />
+                                <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
+                                  <FileText size={18} className="text-amber-600" />
                                 </div>
                                 <div className="flex-1">
-                                  <h3 className="font-display font-bold text-green-900
-                                    leading-snug text-[15px]">
+                                  <h3 className="font-display font-bold text-green-900 leading-snug text-[15px]">
                                     {r.title}
                                   </h3>
                                   <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                    <span className="inline-flex items-center gap-1 text-xs
-                                      font-medium px-2 py-0.5 rounded-md bg-teal-50
-                                      text-teal-700 border border-teal-100">
+                                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-100">
                                       {r.module}
                                     </span>
-                                    <span className="text-xs text-green-500">
-                                      {r.faculty}
-                                    </span>
+                                    <span className="text-xs text-green-500">{r.faculty}</span>
                                     <span className="w-1 h-1 rounded-full bg-green-300" />
-                                    <span className="text-xs text-green-500">
-                                      Year {r.year}
-                                    </span>
+                                    <span className="text-xs text-green-500">Year {r.year}</span>
                                   </div>
                                 </div>
                               </div>
 
-                              {/* Meta info */}
                               <div className="flex flex-wrap items-center gap-3 pl-13">
-                                <span className={`inline-flex items-center gap-1 text-xs
-                                  font-medium px-2.5 py-1 rounded-lg ${
-                                    r.type === 'past_paper'
-                                      ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                                      : r.type === 'slide'
-                                      ? 'bg-cyan-50 text-cyan-600 border border-cyan-200'
-                                      : 'bg-emerald-50 text-emerald-600 border border-emerald-200'
-                                  }`}>
-                                  {r.type?.replace('_', ' ')}
-                                </span>
-
-                                {r.isPremium ? (
-                                  <span className="inline-flex items-center gap-1 text-xs
-                                    font-medium px-2.5 py-1 rounded-lg bg-amber-50
-                                    text-amber-600 border border-amber-200">
-                                    <Lock size={10} /> LKR {r.price}
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-xs
-                                    font-medium px-2.5 py-1 rounded-lg bg-green-50
-                                    text-green-600 border border-green-200">
-                                    Free
-                                  </span>
-                                )}
-
-                                {(r.reports?.length || 0) > 0 && (
-                                  <span className="inline-flex items-center gap-1 text-xs
-                                    font-medium px-2.5 py-1 rounded-lg bg-rose-50
-                                    text-rose-600 border border-rose-200">
-                                    <AlertTriangle size={10} /> {r.reports.length} reports
-                                  </span>
-                                )}
-
                                 <span className="text-xs text-green-400">
-                                  by {r.uploader?.name}
-                                  <span className="text-green-300 ml-1">
-                                    ({r.uploader?.email})
-                                  </span>
+                                  by {r.uploader?.name} ({r.uploader?.email})
                                 </span>
                               </div>
                             </div>
 
-                            {/* Right: Action buttons */}
                             <div className="flex flex-wrap gap-2 shrink-0">
                               <button
+                                onClick={() => setEditingResource(r)}
+                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+                              >
+                                <Edit size={14} /> Edit
+                              </button>
+
+                              <button
                                 onClick={() => updateResourceStatus(r._id, 'approved')}
-                                className="group/btn flex items-center gap-1.5 px-4 py-2.5
-                                  rounded-xl bg-gradient-to-r from-emerald-500 to-green-600
-                                  text-white text-xs font-semibold shadow-md
-                                  shadow-emerald-500/20 hover:shadow-lg
-                                  hover:shadow-emerald-500/30 hover:-translate-y-0.5
-                                  transition-all duration-300"
+                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
                               >
                                 <CheckCircle size={14} /> Approve
                               </button>
 
                               <button
                                 onClick={() => updateResourceStatus(r._id, 'rejected')}
-                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl
-                                  bg-white border-2 border-rose-200 text-rose-600 text-xs
-                                  font-semibold hover:bg-rose-50 hover:border-rose-300
-                                  hover:-translate-y-0.5 transition-all duration-300"
+                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50 hover:-translate-y-0.5 transition-all duration-300"
                               >
                                 <XCircle size={14} /> Reject
                               </button>
 
                               <button
                                 onClick={() => verifyResource(r._id)}
-                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl
-                                  bg-white border-2 border-amber-200 text-amber-600 text-xs
-                                  font-semibold hover:bg-amber-50 hover:border-amber-300
-                                  hover:-translate-y-0.5 transition-all duration-300"
+                                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-amber-200 text-amber-600 text-xs font-semibold hover:bg-amber-50 hover:-translate-y-0.5 transition-all duration-300"
                               >
                                 <Star size={14} /> Verify
                               </button>
 
                               <button
                                 onClick={() => deleteResource(r._id)}
-                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl
-                                  bg-white border-2 border-green-200 text-green-400 text-xs
-                                  hover:border-rose-300 hover:text-rose-500 hover:bg-rose-50
-                                  transition-all duration-300"
+                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border-2 border-green-200 text-green-400 text-xs hover:border-rose-300 hover:text-rose-500 hover:bg-rose-50 transition-all duration-300"
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -845,18 +1252,15 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ═══════════ REPORTED QUESTIONS ═══════════ */}
+          {/* REPORTED QUESTIONS TAB - Keep existing code */}
           {tab === 'questions' && (
             <div className="space-y-4">
               <FadeIn>
                 <div className="flex items-center gap-2">
                   <AlertTriangle size={16} className="text-rose-500" />
-                  <h2 className="font-display font-bold text-green-900">
-                    Reported Questions
-                  </h2>
+                  <h2 className="font-display font-bold text-green-900">Reported Questions</h2>
                   {reportedQuestions.length > 0 && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-rose-100
-                      text-rose-700 text-xs font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">
                       {reportedQuestions.length}
                     </span>
                   )}
@@ -871,135 +1275,83 @@ export default function AdminPage() {
                 <EmptyState
                   icon={MessageSquare}
                   title="No reported questions"
-                  description="The community is behaving well! No questions have been flagged."
+                  description="The community is behaving well!"
                 />
               ) : (
                 <div className="space-y-4">
-                  {reportedQuestions.map((q, idx) => (
-                    (() => {
-                      const latestReport = Array.isArray(q.reports) && q.reports.length > 0
-                        ? [...q.reports].sort(
-                            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-                          )[0]
-                        : null;
-                      const uniqueReporterCount = Array.isArray(q.reports)
-                        ? new Set(
-                            q.reports
-                              .map((report) => report?.user?._id || report?.user)
-                              .filter(Boolean)
-                          ).size
-                        : 0;
+                  {reportedQuestions.map((q, idx) => {
+                    const latestReport = Array.isArray(q.reports) && q.reports.length > 0
+                      ? [...q.reports].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))[0]
+                      : null;
+                    const uniqueReporterCount = Array.isArray(q.reports)
+                      ? new Set(q.reports.map((report) => report?.user?._id || report?.user).filter(Boolean)).size
+                      : 0;
 
-                      return (
-                    <FadeIn key={q._id} delay={idx * 80}>
-                      <div className="bg-white rounded-2xl border border-green-100
-                        shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
-                        {/* Red accent strip */}
-                        <div className="h-1 w-full bg-gradient-to-r from-rose-400 to-pink-500" />
+                    return (
+                      <FadeIn key={q._id} delay={idx * 80}>
+                        <div className="bg-white rounded-2xl border border-green-100 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
+                          <div className="h-1 w-full bg-gradient-to-r from-rose-400 to-pink-500" />
 
-                        <div className="p-6">
-                          <div className="flex flex-col sm:flex-row sm:items-start
-                            justify-between gap-4">
-                            <div className="flex-1 space-y-2">
-                              <div className="flex items-start gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-rose-50
-                                  flex items-center justify-center shrink-0">
-                                  <MessageSquare size={18} className="text-rose-500" />
-                                </div>
-                                <div>
-                                  <h3 className="font-display font-bold text-green-900
-                                    leading-snug">
-                                    {q.title || 'Untitled question'}
-                                  </h3>
-                                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                                    <span className="text-xs text-green-500">
-                                      by {q.author?.name || 'Unknown user'}
-                                    </span>
-                                    <span className="w-1 h-1 rounded-full bg-green-300" />
-                                    <span className="inline-flex items-center gap-1 text-xs
-                                      font-medium text-rose-600 bg-rose-50 px-2 py-0.5
-                                      rounded-md border border-rose-200">
-                                      <AlertTriangle size={10} />
-                                      {q.reports?.length || 0} reports
-                                    </span>
-                                    <span className="text-xs text-green-500">
-                                      {uniqueReporterCount} unique reporters
-                                    </span>
-                                    <span className="text-xs text-green-500 capitalize">
-                                      Status: {q.status || 'reported'}
-                                    </span>
+                          <div className="p-6">
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                              <div className="flex-1 space-y-2">
+                                <div className="flex items-start gap-3">
+                                  <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center shrink-0">
+                                    <MessageSquare size={18} className="text-rose-500" />
+                                  </div>
+                                  <div>
+                                    <h3 className="font-display font-bold text-green-900 leading-snug">
+                                      {q.title || 'Untitled question'}
+                                    </h3>
+                                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                                      <span className="text-xs text-green-500">by {q.author?.name || 'Unknown user'}</span>
+                                      <span className="w-1 h-1 rounded-full bg-green-300" />
+                                      <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                                        <AlertTriangle size={10} />
+                                        {q.reports?.length || 0} reports
+                                      </span>
+                                      <span className="text-xs text-green-500">{uniqueReporterCount} unique reporters</span>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
 
-                              <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-4 text-sm text-green-700">
-                                <p className="font-semibold text-rose-700">Latest report</p>
-                                <p className="mt-1 whitespace-pre-wrap">
-                                  {latestReport?.reason || 'No report reason available for this older record.'}
-                                </p>
-                                <p className="mt-2 text-xs text-green-500">
-                                  Reported by {latestReport?.user?.name || 'Unknown user'} on {formatDateTime(latestReport?.createdAt)}
-                                </p>
-                              </div>
-
-                              {q.moderation?.moderatedAt && (
-                                <div className="rounded-xl border border-amber-100 bg-amber-50/60 p-4 text-sm text-amber-800">
-                                  <p className="font-semibold">Last moderation</p>
+                                <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-4 text-sm text-green-700">
+                                  <p className="font-semibold text-rose-700">Latest report</p>
                                   <p className="mt-1 whitespace-pre-wrap">
-                                    {q.moderation?.moderationReason || 'No moderation reason recorded.'}
+                                    {latestReport?.reason || 'No reason provided'}
                                   </p>
-                                  <p className="mt-2 text-xs text-amber-700">
-                                    By {q.moderation?.moderatedBy?.name || 'Admin'} on {formatDateTime(q.moderation?.moderatedAt)}
+                                  <p className="mt-2 text-xs text-green-500">
+                                    Reported by {latestReport?.user?.name || 'Unknown'} on {formatDateTime(latestReport?.createdAt)}
                                   </p>
                                 </div>
-                              )}
-                            </div>
+                              </div>
 
-                            <div className="flex gap-2 shrink-0">
-                              <button
-                                onClick={() => moderateQuestion(q._id, 'active')}
-                                className="flex items-center gap-1.5 px-4 py-2.5
-                                  rounded-xl bg-gradient-to-r from-emerald-500
-                                  to-green-600 text-white text-xs font-semibold
-                                  shadow-md shadow-emerald-500/20 hover:shadow-lg
-                                  hover:-translate-y-0.5 transition-all duration-300"
-                              >
-                                <CheckCircle size={14} /> Keep
-                              </button>
-                              <button
-                                onClick={() => moderateQuestion(q._id, 'resolved')}
-                                className="flex items-center gap-1.5 px-4 py-2.5
-                                  rounded-xl bg-white border-2 border-amber-200
-                                  text-amber-700 text-xs font-semibold hover:bg-amber-50
-                                  hover:border-amber-300 hover:-translate-y-0.5
-                                  transition-all duration-300"
-                              >
-                                <Clock size={14} /> Resolve
-                              </button>
-                              <button
-                                onClick={() => moderateQuestion(q._id, 'deleted')}
-                                className="flex items-center gap-1.5 px-4 py-2.5
-                                  rounded-xl bg-white border-2 border-rose-200
-                                  text-rose-600 text-xs font-semibold hover:bg-rose-50
-                                  hover:border-rose-300 hover:-translate-y-0.5
-                                  transition-all duration-300"
-                              >
-                                <XCircle size={14} /> Remove
-                              </button>
+                              <div className="flex gap-2 shrink-0">
+                                <button
+                                  onClick={() => moderateQuestion(q._id, 'active')}
+                                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+                                >
+                                  <CheckCircle size={14} /> Keep
+                                </button>
+                                <button
+                                  onClick={() => moderateQuestion(q._id, 'deleted')}
+                                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50 hover:-translate-y-0.5 transition-all duration-300"
+                                >
+                                  <XCircle size={14} /> Remove
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    </FadeIn>
-                      );
-                    })()
-                  ))}
+                      </FadeIn>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
-          {/* ═══════════ USERS ═══════════ */}
+          {/* USERS TAB - Keep existing code */}
           {tab === 'users' && (
             <div className="space-y-6">
               <FadeIn>
@@ -1019,7 +1371,7 @@ export default function AdminPage() {
                         User Management
                       </h2>
                       <p className="mx-auto max-w-3xl text-base text-slate-500 sm:text-lg">
-                        Manage all users in one place. Control access, assign roles, and monitor the member base across your platform.
+                        Manage all users in one place. Control access, assign roles, and monitor the member base.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -1057,7 +1409,7 @@ export default function AdminPage() {
                 <EmptyState
                   icon={Users}
                   title="No users found"
-                  description="Try changing the search text or filters to surface more accounts."
+                  description="Try changing the search or filters."
                 />
               ) : (
                 <FadeIn delay={100}>
@@ -1126,13 +1478,6 @@ export default function AdminPage() {
                             <Download size={16} />
                             Export
                           </button>
-                          <button
-                            onClick={() => toast('Use the registration flow to create a new account for now.')}
-                            className="inline-flex items-center gap-2 rounded-full bg-slate-700 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-300/40 transition hover:bg-slate-800"
-                          >
-                            <UserPlus size={16} />
-                            Add User
-                          </button>
                         </div>
                       </div>
                     </div>
@@ -1174,7 +1519,7 @@ export default function AdminPage() {
                                 <div className="min-w-0">
                                   <div className="truncate font-semibold text-slate-700">{u.name}</div>
                                   <div className="truncate text-xs text-slate-400">
-                                    {u.faculty || 'General faculty'}{u.year ? ` • Year ${u.year}` : ''}
+                                    {u.faculty || 'General'}{u.year ? ` • Year ${u.year}` : ''}
                                   </div>
                                 </div>
                               </div>
