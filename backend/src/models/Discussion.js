@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const discussionReplySchema = new mongoose.Schema(
   {
-    content: { type: String, trim: true, default: '' },
+    content: { type: String, trim: true, default: '', maxlength: 1000 },
     imageUrl: { type: String, default: '' },
     audioUrl: { type: String, default: '' },
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -12,8 +12,8 @@ const discussionReplySchema = new mongoose.Schema(
 
 const discussionSchema = new mongoose.Schema(
   {
-    title: { type: String, required: true, trim: true, maxlength: 140 },
-    content: { type: String, trim: true, default: '' },
+    title: { type: String, required: true, trim: true, maxlength: 120 },
+    content: { type: String, trim: true, default: '', maxlength: 1000 },
     imageUrl: { type: String, default: '' },
     audioUrl: { type: String, default: '' },
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
