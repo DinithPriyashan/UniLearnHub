@@ -2,6 +2,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import toast from 'react-hot-toast';
 import {
   BookOpen, Search, MessageSquare, Upload, ShoppingCart,
   Shield, Trophy, Bell, Menu, X, LogOut, Home, BookMarked,
@@ -18,20 +19,66 @@ export default function Layout() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  
+  // Track previous unread IDs to show popups for new ones
+  const [prevUnreadIds, setPrevUnreadIds] = useState([]);
 
   useEffect(() => {
-    const fetchUnread = async () => {
+    const fetchNotifications = async () => {
       try {
-        const res = await axios.get('/api/notifications/unread-count');
-        setUnreadCount(res.data.count || 0);
+        const res = await axios.get('/api/notifications');
+        const notifs = res.data.notifications || [];
+        
+        const unread = notifs.filter(n => !n.read);
+        const unreadIds = unread.map(n => n._id);
+        
+        setUnreadCount(unread.length);
+        
+        setPrevUnreadIds(prevIds => {
+           if (prevIds.length > 0) {
+             const newIds = unreadIds.filter(id => !prevIds.includes(id));
+             newIds.forEach(newId => {
+                const newNotif = unread.find(n => n._id === newId);
+                if (newNotif) {
+                  toast.custom((t) => (
+                    <div
+                      onClick={() => { 
+                        toast.dismiss(t.id); 
+                        navigate('/notifications'); 
+                      }}
+                      className="max-w-xs w-full bg-gray-800/95 backdrop-blur-xl border border-white/10 text-white shadow-2xl rounded-2xl pointer-events-auto flex cursor-pointer transform transition-all hover:bg-gray-700/90 animate-slide-up"
+                    >
+                      <div className="flex-1 w-0 p-4">
+                        <div className="flex items-start">
+                          <div className="mt-1">
+                            <div className="w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.6)]" />
+                          </div>
+                          <div className="ml-3 flex-1">
+                            <p className="text-sm font-bold text-white">
+                              {newNotif.title}
+                            </p>
+                            <p className="mt-1 text-xs text-gray-300 line-clamp-2">
+                              {newNotif.message}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ), { id: newId, duration: 4000 });
+                }
+             });
+           }
+           return unreadIds;
+        });
+        
       } catch (err) {
-        console.error('Failed to fetch unread notifications', err);
+        console.error('Failed to fetch notifications', err);
       }
     };
 
     if (user) {
-      fetchUnread();
-      const interval = setInterval(fetchUnread, 5000);
+      fetchNotifications();
+      const interval = setInterval(fetchNotifications, 5000);
       return () => clearInterval(interval);
     }
   }, [user]);

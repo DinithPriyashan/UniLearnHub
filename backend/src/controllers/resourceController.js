@@ -3,6 +3,7 @@ const fs       = require('fs');
 const crypto   = require('crypto');
 const Resource = require('../models/Resource');
 const User     = require('../models/User');
+const { createNotification } = require('./notificationController');
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const VALID_TYPES    = ['lecture_note', 'past_paper', 'slide', 'other'];
@@ -248,6 +249,14 @@ exports.uploadResource = async (req, res) => {
       user.badges.push({ name: 'First Upload', icon: '📁' });
     }
     await user.save();
+
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 10 points for uploading a resource.',
+      type: 'points',
+      link: `/resources/${resource._id}`,
+    });
 
     res.status(201).json({
       success: true,
