@@ -571,6 +571,7 @@ exports.deleteQuestion = async (req, res) => {
 exports.addAnswer = async (req, res) => {
   try {
     const { content } = req.body;
+    const isAdmin = req.user?.role === 'admin';
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       await createNotification({
@@ -657,7 +658,10 @@ exports.addAnswer = async (req, res) => {
       });
     }
 
-    if (question.status !== 'active') {
+    const canAnswerCurrentStatus =
+      question.status === 'active' || (isAdmin && question.status === 'reported');
+
+    if (!canAnswerCurrentStatus) {
       await createNotification({
         userId: req.user._id,
         title: 'Answer Submission Failed',
@@ -668,7 +672,10 @@ exports.addAnswer = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: 'This question is not available for answering',
+        message:
+          question.status === 'reported'
+            ? 'Only admins can answer reported questions'
+            : 'This question is not available for answering',
       });
     }
 
