@@ -22,6 +22,7 @@ const answerSchema = new mongoose.Schema(
 const mcqOptionSchema = new mongoose.Schema(
   {
     text: { type: String, required: true, trim: true },
+    correct: { type: Boolean, default: false },
   },
   { _id: false }
 );
@@ -29,7 +30,19 @@ const mcqOptionSchema = new mongoose.Schema(
 const mcqResponseSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    selectedOption: { type: Number, required: true, min: 0, max: 3 },
+
+    // for normal MCQ
+    selectedOption: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    // for multiple choice question
+    selectedOptions: {
+      type: [String],
+      default: [],
+    },
   },
   { timestamps: true }
 );
@@ -62,8 +75,8 @@ const questionSchema = new mongoose.Schema(
 
     questionType: {
       type: String,
-      enum: ['essay', 'mcq'],
-      default: 'essay',
+      enum: ['essay', 'mcq', 'multiple_choice_question'],
+      required: true,
     },
 
     mcqOptions: {
@@ -80,14 +93,15 @@ const questionSchema = new mongoose.Schema(
     answers: { type: [answerSchema], default: [] },
     upvotes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     views: { type: Number, default: 0 },
-    reports: { type: [reportSchema], default: [] },
     status: {
       type: String,
       enum: ['active', 'reported', 'resolved', 'deleted'],
       default: 'active',
     },
-    moderation: { type: moderationSchema, default: () => ({}) },
+    reports: { type: [reportSchema], default: [] },
+    moderation: { type: moderationSchema, default: {} },
     isClosed: { type: Boolean, default: false },
+    isUrgent: { type: Boolean, default: false },
     similarQuestions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     moduleTags: [{ type: String }],
   },

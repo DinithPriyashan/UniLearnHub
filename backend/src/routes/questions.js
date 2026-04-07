@@ -15,6 +15,7 @@ const {
   reportQuestion,
   deleteAnswer,
   deleteQuestion,
+  toggleUrgent,
 } = require('../controllers/questionController');
 
 // /force must come before /:id
@@ -34,5 +35,6 @@ router.put('/:id/answers/:answerId/best', protect, markBestAnswer);
 router.post('/:id/answers/:answerId/upvote', protect, upvoteAnswer);
 router.post('/:id/upvote', protect, upvoteQuestion);
 router.post('/:id/report', protect, reportQuestion);
+router.put('/:id/urgent', protect, toggleUrgent);
 
 module.exports = router;

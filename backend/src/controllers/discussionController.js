@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Discussion = require('../models/Discussion');
+const User = require('../models/User');
+const { createNotification } = require('./notificationController');
 
 const isStudentOrAdmin = (user) => ['student', 'admin'].includes(user?.role);
 
@@ -67,6 +69,16 @@ exports.createDiscussion = async (req, res) => {
       .populate('author', 'name role faculty year points')
       .populate('replies.author', 'name role faculty year points');
 
+    await User.findByIdAndUpdate(req.user._id, { $inc: { points: 5 } });
+    
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 5 points for starting a discussion.',
+      type: 'points',
+      link: `/discussions`,
+    });
+
     res.status(201).json({
       success: true,
       message: 'Discussion created successfully',
@@ -114,6 +126,27 @@ exports.replyToDiscussion = async (req, res) => {
     const updatedDiscussion = await Discussion.findById(req.params.id)
       .populate('author', 'name role faculty year points')
       .populate('replies.author', 'name role faculty year points');
+
+    await User.findByIdAndUpdate(req.user._id, { $inc: { points: 2 } });
+    
+    await createNotification({
+      userId: req.user._id,
+      title: 'Points Earned',
+      message: 'You earned 2 points for contributing to a discussion.',
+      type: 'points',
+      link: `/discussions`,
+    });
+    
+    // Notify discussion author if it's someone else replying
+    if (discussion.author.toString() !== req.user._id.toString()) {
+       await createNotification({
+         userId: discussion.author,
+         title: 'New Discussion Reply',
+         message: `${req.user.name || 'A user'} commented on your discussion.`,
+         type: 'answer',
+         link: `/discussions`,
+       });
+    }
 
     res.json({
       success: true,

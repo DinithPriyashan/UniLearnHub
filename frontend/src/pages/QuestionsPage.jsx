@@ -3,13 +3,21 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import {
   MessageSquare, ThumbsUp, Eye, Award, Filter, Search,
-  ArrowRight, ArrowLeft, Sparkles, ChevronRight, X,
+  ArrowRight, ArrowLeft, Sparkles, X,
   HelpCircle, CheckCircle, Clock, TrendingUp, Users,
   BookOpen, Zap, GraduationCap, Star, Heart, Rocket,
-  Target, Flame, Crown
 } from 'lucide-react';
 
-// ─── Hooks ────────────────────────────────────────────────────────────────────
+const faculties = [
+  'Engineering',
+  'Science',
+  'Business',
+  'Medicine',
+  'Arts & Humanities',
+  'Law',
+  'Computing',
+  'Education',
+];
 
 function useMousePosition() {
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -27,8 +35,6 @@ function useMousePosition() {
 
   return position;
 }
-
-// ─── Animation Components ─────────────────────────────────────────────────────
 
 function ScrollReveal({ children, className = '', delay = 0, direction = 'up' }) {
   const ref = useRef(null);
@@ -58,8 +64,9 @@ function ScrollReveal({ children, className = '', delay = 0, direction = 'up' })
   return (
     <div
       ref={ref}
-      className={`transition-all duration-700 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'
-        } ${directionStyles[direction]} ${className}`}
+      className={`transition-all duration-700 ease-out ${
+        isVisible ? 'opacity-100' : 'opacity-0'
+      } ${directionStyles[direction]} ${className}`}
     >
       {children}
     </div>
@@ -71,16 +78,21 @@ function TiltCard({ children, className = '', intensity = 8 }) {
   const [transform, setTransform] = useState('');
   const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
 
-  const handleMouseMove = useCallback((e) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    const rotateX = (0.5 - y) * intensity;
-    const rotateY = (x - 0.5) * intensity;
-    setTransform(`perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`);
-    setGlare({ x: x * 100, y: y * 100, opacity: 0.12 });
-  }, [intensity]);
+  const handleMouseMove = useCallback(
+    (e) => {
+      if (!cardRef.current) return;
+      const rect = cardRef.current.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      const rotateX = (0.5 - y) * intensity;
+      const rotateY = (x - 0.5) * intensity;
+      setTransform(
+        `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`
+      );
+      setGlare({ x: x * 100, y: y * 100, opacity: 0.12 });
+    },
+    [intensity]
+  );
 
   const handleMouseLeave = useCallback(() => {
     setTransform('perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)');
@@ -106,7 +118,15 @@ function TiltCard({ children, className = '', intensity = 8 }) {
   );
 }
 
-function MagneticButton({ children, className = '', onClick, disabled, as: Component = 'button', to, ...props }) {
+function MagneticButton({
+  children,
+  className = '',
+  onClick,
+  disabled,
+  as: Component = 'button',
+  to,
+  ...props
+}) {
   const buttonRef = useRef(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
@@ -150,7 +170,8 @@ function GradientOrbs() {
       <div
         className="absolute w-[600px] h-[600px] rounded-full blur-3xl opacity-25"
         style={{
-          background: 'radial-gradient(circle, rgba(139,92,246,0.4) 0%, rgba(217,70,239,0.2) 50%, transparent 70%)',
+          background:
+            'radial-gradient(circle, rgba(139,92,246,0.4) 0%, rgba(217,70,239,0.2) 50%, transparent 70%)',
           top: '-20%',
           left: '-10%',
           transform: `translate(${mousePos.x * 30}px, ${mousePos.y * 30}px)`,
@@ -160,7 +181,8 @@ function GradientOrbs() {
       <div
         className="absolute w-[500px] h-[500px] rounded-full blur-3xl opacity-20"
         style={{
-          background: 'radial-gradient(circle, rgba(236,72,153,0.4) 0%, rgba(249,115,22,0.2) 50%, transparent 70%)',
+          background:
+            'radial-gradient(circle, rgba(236,72,153,0.4) 0%, rgba(249,115,22,0.2) 50%, transparent 70%)',
           top: '40%',
           right: '-15%',
           transform: `translate(${mousePos.x * -20}px, ${mousePos.y * -20}px)`,
@@ -170,7 +192,8 @@ function GradientOrbs() {
       <div
         className="absolute w-[400px] h-[400px] rounded-full blur-3xl opacity-15"
         style={{
-          background: 'radial-gradient(circle, rgba(168,85,247,0.4) 0%, rgba(139,92,246,0.2) 50%, transparent 70%)',
+          background:
+            'radial-gradient(circle, rgba(168,85,247,0.4) 0%, rgba(139,92,246,0.2) 50%, transparent 70%)',
           bottom: '-10%',
           left: '25%',
           transform: `translate(${mousePos.x * 15}px, ${mousePos.y * 15}px)`,
@@ -193,8 +216,6 @@ function Float3D({ children, className = '', delay = 0, duration = 6 }) {
     </div>
   );
 }
-
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
 
 function SkeletonQuestion({ index }) {
   return (
@@ -219,26 +240,54 @@ function SkeletonQuestion({ index }) {
   );
 }
 
-// ─── Question Card ────────────────────────────────────────────────────────────
-
 function QuestionCard({ q, index }) {
-  const hasAnswer = q.answers?.some(a => a.isBestAnswer);
-  const answerCount = q.answers?.length || 0;
+  const hasAnswer = q.answers?.some((a) => a.isBestAnswer);
+  const answerCount = (q.answers?.length || 0) + (q.mcqResponses?.length || 0);
   const upvoteCount = q.upvotes?.length || 0;
+  
+  const getTypeConfig = (type) => {
+    switch(type) {
+      case 'essay': return { bg: 'from-violet-50 to-fuchsia-50', text: 'text-violet-700', border: 'border-violet-200/60', label: 'Essay' };
+      case 'mcq': return { bg: 'from-cyan-50 to-blue-50', text: 'text-blue-700', border: 'border-blue-200/60', label: 'MCQ' };
+      case 'multiple_choice_question': return { bg: 'from-amber-50 to-orange-50', text: 'text-amber-700', border: 'border-amber-200/60', label: 'Multiple Correct' };
+      default: return { bg: 'from-slate-50 to-gray-50', text: 'text-slate-700', border: 'border-slate-200/60', label: type || 'Question' };
+    }
+  };
+  const typeConfig = getTypeConfig(q.questionType);
+
+  const isUrgent = q.isUrgent;
 
   const statusConfig = hasAnswer
     ? {
-      gradient: 'from-emerald-400 via-green-500 to-teal-500',
-      badge: { bg: 'bg-gradient-to-r from-emerald-50 to-green-50', text: 'text-emerald-700', border: 'border-emerald-200', icon: CheckCircle, label: 'Solved' },
-    }
-    : answerCount > 0
-      ? {
-        gradient: 'from-amber-400 via-orange-500 to-yellow-500',
-        badge: { bg: 'bg-gradient-to-r from-amber-50 to-orange-50', text: 'text-amber-700', border: 'border-amber-200', icon: Clock, label: `${answerCount} Answer${answerCount > 1 ? 's' : ''}` },
+        gradient: 'from-emerald-400 via-green-500 to-teal-500',
+        badge: {
+          bg: 'bg-gradient-to-r from-emerald-50 to-green-50',
+          text: 'text-emerald-700',
+          border: 'border-emerald-200',
+          icon: CheckCircle,
+          label: 'Solved',
+        },
       }
-      : {
+    : answerCount > 0
+    ? {
+        gradient: 'from-amber-400 via-orange-500 to-yellow-500',
+        badge: {
+          bg: 'bg-gradient-to-r from-amber-50 to-orange-50',
+          text: 'text-amber-700',
+          border: 'border-amber-200',
+          icon: Clock,
+          label: `${answerCount} Answer${answerCount > 1 ? 's' : ''}`,
+        },
+      }
+    : {
         gradient: 'from-violet-400 via-fuchsia-500 to-pink-500',
-        badge: { bg: 'bg-gradient-to-r from-violet-50 to-fuchsia-50', text: 'text-violet-700', border: 'border-violet-200', icon: HelpCircle, label: 'Unanswered' },
+        badge: {
+          bg: 'bg-gradient-to-r from-violet-50 to-fuchsia-50',
+          text: 'text-violet-700',
+          border: 'border-violet-200',
+          icon: HelpCircle,
+          label: 'Unanswered',
+        },
       };
 
   return (
@@ -246,45 +295,49 @@ function QuestionCard({ q, index }) {
       <TiltCard intensity={6}>
         <Link
           to={`/questions/${q._id}`}
-          className="group block bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60
-            shadow-lg hover:shadow-2xl hover:shadow-violet-500/10 transition-all duration-500 overflow-hidden"
+          className={`group block bg-white/80 backdrop-blur-sm rounded-3xl border transition-all duration-500 overflow-hidden ${
+            isUrgent ? 'border-fuchsia-400 shadow-[0_0_20px_rgba(217,70,239,0.3)] hover:shadow-[0_0_30px_rgba(217,70,239,0.5)]' : 'border-slate-200/60 shadow-lg hover:shadow-2xl hover:shadow-violet-500/10'
+          }`}
         >
-          {/* Gradient border on hover */}
-          <div className={`absolute inset-0 rounded-3xl p-[1px] bg-gradient-to-br ${statusConfig.gradient} opacity-0 
-            group-hover:opacity-100 transition-opacity duration-500 -z-10`} />
-
           <div className="flex">
-            {/* Left accent strip */}
-            <div className={`w-1.5 shrink-0 bg-gradient-to-b ${statusConfig.gradient}`} />
+            <div className={`w-1.5 shrink-0 bg-gradient-to-b ${isUrgent ? 'from-fuchsia-500 via-rose-500 to-pink-600' : statusConfig.gradient}`} />
 
             <div className="flex-1 p-6">
               <div className="flex items-start justify-between gap-4">
-                {/* Left: Content */}
                 <div className="flex-1 space-y-3">
                   <div className="flex items-start gap-4">
-                    {/* Vote count */}
-                    <div className={`hidden sm:flex flex-col items-center gap-1.5
-                      w-16 shrink-0 py-3 px-2 rounded-2xl border-2 text-center transition-all duration-300 ${upvoteCount > 0
-                        ? 'bg-gradient-to-br from-violet-50 to-fuchsia-50 border-violet-200 shadow-sm'
-                        : 'bg-slate-50/50 border-slate-200'
-                      }`}>
-                      <ThumbsUp size={16} className={upvoteCount > 0 ? 'text-violet-600' : 'text-slate-400'} />
-                      <span className={`text-lg font-black ${upvoteCount > 0 ? 'text-violet-700' : 'text-slate-500'}`}>
+                    <div
+                      className={`hidden sm:flex flex-col items-center gap-1.5 w-16 shrink-0 py-3 px-2 rounded-2xl border-2 text-center transition-all duration-300 ${
+                        upvoteCount > 0
+                          ? 'bg-gradient-to-br from-violet-50 to-fuchsia-50 border-violet-200 shadow-sm'
+                          : 'bg-slate-50/50 border-slate-200'
+                      }`}
+                    >
+                      <ThumbsUp
+                        size={16}
+                        className={upvoteCount > 0 ? 'text-violet-600' : 'text-slate-400'}
+                      />
+                      <span
+                        className={`text-lg font-black ${
+                          upvoteCount > 0 ? 'text-violet-700' : 'text-slate-500'
+                        }`}
+                      >
                         {upvoteCount}
                       </span>
                       <span className="text-[10px] text-slate-400 font-medium">votes</span>
                     </div>
 
                     <div className="flex-1 space-y-2">
-                      {/* Title */}
-                      <h3 className="font-display font-bold text-slate-800 leading-snug text-lg
-                        group-hover:text-transparent group-hover:bg-clip-text 
-                        group-hover:bg-gradient-to-r group-hover:from-violet-600 group-hover:to-fuchsia-600
-                        transition-all duration-300">
-                        {q.title}
-                      </h3>
-
-                      {/* Content preview */}
+                      <div className="flex items-center gap-2">
+                        {isUrgent && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-gradient-to-r from-fuchsia-500 to-rose-500 text-white shadow-sm shadow-fuchsia-500/30 shrink-0">
+                            <Zap size={10} className="fill-white" /> Urgent
+                          </span>
+                        )}
+                        <h3 className="font-display font-bold text-slate-800 leading-snug text-lg group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-violet-600 group-hover:to-fuchsia-600 transition-all duration-300">
+                          {q.title}
+                        </h3>
+                      </div>
                       <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">
                         {q.content}
                       </p>
@@ -292,35 +345,32 @@ function QuestionCard({ q, index }) {
                   </div>
                 </div>
 
-                {/* Right: Status badge */}
                 <div className="shrink-0 mt-1">
-                  <span className={`inline-flex items-center gap-2 text-xs font-bold
-                    px-4 py-2 rounded-xl ${statusConfig.badge.bg} ${statusConfig.badge.text}
-                    border ${statusConfig.badge.border} shadow-sm`}>
-                    <statusConfig.badge.icon size={14} className={hasAnswer ? 'fill-emerald-200' : ''} />
+                  <span
+                    className={`inline-flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-xl ${statusConfig.badge.bg} ${statusConfig.badge.text} border ${statusConfig.badge.border} shadow-sm`}
+                  >
+                    <statusConfig.badge.icon size={14} />
                     {statusConfig.badge.label}
                   </span>
                 </div>
               </div>
 
-              {/* Bottom meta row */}
               <div className="flex items-center gap-3 mt-5 flex-wrap">
-                {/* Module badge */}
-                <span className="inline-flex items-center gap-2 text-xs font-bold
-                  px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 
-                  text-violet-700 border border-violet-200/60 shadow-sm">
+                <span className="inline-flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 text-violet-700 border border-violet-200/60 shadow-sm">
                   <GraduationCap size={12} className="text-violet-500" />
                   {q.module}
                 </span>
 
-                {/* Faculty */}
+                <span className={`inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-xl bg-gradient-to-r ${typeConfig.bg} ${typeConfig.text} border ${typeConfig.border} shadow-sm`}>
+                  {typeConfig.label}
+                </span>
+
                 {q.faculty && (
                   <span className="text-xs text-slate-400 font-medium bg-slate-50 px-2.5 py-1 rounded-lg">
                     {q.faculty}
                   </span>
                 )}
 
-                {/* Stats */}
                 <div className="flex items-center gap-4 text-xs text-slate-400 font-medium">
                   <span className="sm:hidden flex items-center gap-1.5">
                     <ThumbsUp size={12} className="text-violet-400" /> {upvoteCount}
@@ -335,10 +385,8 @@ function QuestionCard({ q, index }) {
                   </span>
                 </div>
 
-                {/* Author */}
                 <div className="ml-auto flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500
-                    flex items-center justify-center text-[11px] font-black text-white shadow-md shadow-violet-500/30">
+                  <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 flex items-center justify-center text-[11px] font-black text-white shadow-md shadow-violet-500/30">
                     {q.author?.name?.[0]?.toUpperCase() || '?'}
                   </div>
                   <span className="text-xs text-slate-500 font-semibold">
@@ -346,26 +394,6 @@ function QuestionCard({ q, index }) {
                   </span>
                 </div>
               </div>
-
-              {/* Tags */}
-              {q.tags?.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-4">
-                  {q.tags.slice(0, 4).map(tag => (
-                    <span key={tag} className="text-[11px] font-semibold px-2.5 py-1
-                      rounded-lg bg-slate-50 text-slate-500 border border-slate-200/60
-                      hover:border-violet-200 hover:text-violet-600 hover:bg-violet-50/50 
-                      transition-all duration-200 cursor-default">
-                      #{tag}
-                    </span>
-                  ))}
-                  {q.tags.length > 4 && (
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg
-                      bg-violet-50 text-violet-400 border border-violet-200/60">
-                      +{q.tags.length - 4}
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         </Link>
@@ -374,12 +402,10 @@ function QuestionCard({ q, index }) {
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
 export default function QuestionsPage() {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ module: '', faculty: '' });
+  const [filters, setFilters] = useState({ module: '', faculty: '', questionType: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -394,22 +420,27 @@ export default function QuestionsPage() {
         ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)),
       };
       const res = await axios.get('/api/questions', { params });
-      setQuestions(res.data.questions);
-      setPages(res.data.pages);
+      setQuestions(res.data.questions || []);
+      setPages(res.data.pages || 1);
       setTotal(res.data.total || res.data.questions?.length || 0);
-    } catch {
-      // silently fail
+    } catch (error) {
+      console.error('Failed to fetch questions:', error);
+      setQuestions([]);
+      setPages(1);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
   }, [page, filters]);
 
-  useEffect(() => { fetchQuestions(); }, [fetchQuestions]);
+  useEffect(() => {
+    fetchQuestions();
+  }, [fetchQuestions]);
 
-  const hasActiveFilters = Object.values(filters).some(v => v);
+  const hasActiveFilters = Object.values(filters).some((v) => v);
 
   const clearFilters = () => {
-    setFilters({ module: '', faculty: '' });
+    setFilters({ module: '', faculty: '', questionType: '' });
     setPage(1);
   };
 
@@ -423,8 +454,11 @@ export default function QuestionsPage() {
     return range;
   };
 
-  const answeredCount = questions.filter(q => q.answers?.some(a => a.isBestAnswer)).length;
-  const totalAnswers = questions.reduce((s, q) => s + (q.answers?.length || 0), 0);
+  const answeredCount = questions.filter((q) => q.answers?.some((a) => a.isBestAnswer)).length;
+  const totalAnswers = questions.reduce((s, q) => s + (q.answers?.length || 0) + (q.mcqResponses?.length || 0), 0);
+  const urgentCount = questions.filter((q) => q.isUrgent).length;
+  const urgentQuestions = questions.filter((q) => q.isUrgent);
+  const regularQuestions = questions.filter((q) => !q.isUrgent);
 
   return (
     <>
@@ -435,13 +469,11 @@ export default function QuestionsPage() {
           50% { transform: translateY(-6px) rotateX(-1deg) rotateY(-2deg); }
           75% { transform: translateY(-15px) rotateX(1deg) rotateY(1deg); }
         }
-
         @keyframes slideDown {
           from { opacity: 0; transform: translateY(-16px) scale(0.98); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
         }
         .animate-slide-down { animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
-
         @keyframes shimmer {
           0% { background-position: -200% 0; }
           100% { background-position: 200% 0; }
@@ -451,7 +483,6 @@ export default function QuestionsPage() {
           background-size: 200% 100%;
           animation: shimmer 2.5s infinite;
         }
-
         @keyframes gradient-x {
           0%, 100% { background-position: 0% 50%; }
           50% { background-position: 100% 50%; }
@@ -460,26 +491,21 @@ export default function QuestionsPage() {
           background-size: 200% 200%;
           animation: gradient-x 3s ease infinite;
         }
-
-        @keyframes pulse-glow {
-          0%, 100% { box-shadow: 0 0 20px rgba(139,92,246,0.2); }
-          50% { box-shadow: 0 0 40px rgba(217,70,239,0.3), 0 0 60px rgba(236,72,153,0.15); }
-        }
-        .animate-pulse-glow { animation: pulse-glow 3s ease-in-out infinite; }
       `}</style>
 
       <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
-        {/* ── Hero Header ── */}
         <div className="relative overflow-hidden">
           <GradientOrbs />
 
-          {/* Grid pattern */}
-          <div className="absolute inset-0 -z-10" style={{
-            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(139,92,246,0.06) 1px, transparent 0)',
-            backgroundSize: '32px 32px',
-          }} />
+          <div
+            className="absolute inset-0 -z-10"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 1px 1px, rgba(139,92,246,0.06) 1px, transparent 0)',
+              backgroundSize: '32px 32px',
+            }}
+          />
 
-          {/* Floating elements */}
           <Float3D className="absolute top-12 right-[8%] hidden lg:block" delay={0} duration={7}>
             <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-violet-500/10 border border-violet-100 px-5 py-3 flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
@@ -520,21 +546,13 @@ export default function QuestionsPage() {
             <ScrollReveal>
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
                 <div className="space-y-5">
-                  <div className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full
-                    bg-white/80 backdrop-blur-sm border border-violet-200/60 text-violet-700
-                    text-sm font-semibold shadow-lg shadow-violet-500/10">
+                  <div className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-white/80 backdrop-blur-sm border border-violet-200/60 text-violet-700 text-sm font-semibold shadow-lg shadow-violet-500/10">
                     <Sparkles size={16} className="text-amber-500 animate-pulse" />
                     Community Knowledge Base
-                    <span className="flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-violet-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
-                    </span>
                   </div>
-                  <h1 className="text-5xl sm:text-6xl lg:text-7xl font-display font-black
-                    text-slate-900 tracking-tight leading-[1.1]">
+                  <h1 className="text-5xl sm:text-6xl lg:text-7xl font-display font-black text-slate-900 tracking-tight leading-[1.1]">
                     Q&A
-                    <span className="block bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 
-                      bg-clip-text text-transparent animate-gradient-x">
+                    <span className="block bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 bg-clip-text text-transparent animate-gradient-x">
                       Forum
                     </span>
                   </h1>
@@ -549,11 +567,7 @@ export default function QuestionsPage() {
 
                 <MagneticButton
                   to="/ask"
-                  className="group relative inline-flex items-center gap-3 px-8 py-4
-                    rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600
-                    text-white font-bold shadow-xl shadow-violet-500/30
-                    hover:shadow-2xl hover:shadow-violet-500/40
-                    transition-all duration-500 text-base overflow-hidden shrink-0"
+                  className="group relative inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white font-bold shadow-xl shadow-violet-500/30 hover:shadow-2xl hover:shadow-violet-500/40 transition-all duration-500 text-base overflow-hidden shrink-0"
                 >
                   <div className="absolute inset-0 rounded-2xl animate-shimmer" />
                   <MessageSquare size={18} />
@@ -564,22 +578,20 @@ export default function QuestionsPage() {
               </div>
             </ScrollReveal>
 
-            {/* Quick stats */}
             {!loading && questions.length > 0 && (
               <ScrollReveal delay={150}>
-                <div className="flex gap-4 mt-10 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-violet-200 scrollbar-track-transparent">
+                <div className="flex gap-4 mt-10 overflow-x-auto pb-2">
                   {[
-                    { icon: HelpCircle, label: 'Questions', value: total, gradient: 'from-violet-500 to-purple-600', bg: 'from-violet-50 to-purple-50', border: 'border-violet-200' },
-                    { icon: MessageSquare, label: 'Answers', value: totalAnswers, gradient: 'from-fuchsia-500 to-pink-600', bg: 'from-fuchsia-50 to-pink-50', border: 'border-fuchsia-200' },
-                    { icon: CheckCircle, label: 'Resolved', value: answeredCount, gradient: 'from-emerald-500 to-green-600', bg: 'from-emerald-50 to-green-50', border: 'border-emerald-200' },
-                    { icon: TrendingUp, label: 'This Week', value: '+24', gradient: 'from-amber-500 to-orange-600', bg: 'from-amber-50 to-orange-50', border: 'border-amber-200' },
-                  ].map(stat => (
-                    <div key={stat.label}
-                      className={`flex items-center gap-4 px-5 py-4 rounded-2xl
-                        bg-white/80 backdrop-blur-sm border ${stat.border} shadow-lg
-                        shrink-0 hover:shadow-xl transition-all duration-300`}>
-                      <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${stat.gradient}
-                        flex items-center justify-center shadow-md`}>
+                    { icon: HelpCircle, label: 'Questions', value: total, gradient: 'from-violet-500 to-purple-600' },
+                    { icon: MessageSquare, label: 'Answers', value: totalAnswers, gradient: 'from-fuchsia-500 to-pink-600' },
+                    { icon: CheckCircle, label: 'Resolved', value: answeredCount, gradient: 'from-emerald-500 to-green-600' },
+                    { icon: Zap, label: 'Urgent', value: urgentCount, gradient: 'from-amber-500 to-rose-600' },
+                  ].map((stat) => (
+                    <div
+                      key={stat.label}
+                      className="flex items-center gap-4 px-5 py-4 rounded-2xl bg-white/80 backdrop-blur-sm border border-slate-200 shadow-lg shrink-0 hover:shadow-xl transition-all duration-300"
+                    >
+                      <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${stat.gradient} flex items-center justify-center shadow-md`}>
                         <stat.icon size={18} className="text-white" />
                       </div>
                       <div>
@@ -598,60 +610,77 @@ export default function QuestionsPage() {
           </div>
         </div>
 
-        {/* ── Main Content ── */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-          {/* ── Filter Bar ── */}
           <ScrollReveal>
             <div className="flex items-center gap-3 flex-wrap">
               <MagneticButton
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl text-sm
-                  font-bold transition-all duration-300 ${showFilters || hasActiveFilters
+                className={`flex items-center gap-2.5 px-6 py-3 rounded-2xl text-sm font-bold transition-all duration-300 ${
+                  showFilters || hasActiveFilters
                     ? 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white shadow-xl shadow-violet-500/25'
                     : 'bg-white/80 backdrop-blur-sm border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-600 hover:shadow-lg'
-                  }`}
+                }`}
               >
                 <Filter size={16} />
                 Filters
                 {hasActiveFilters && (
-                  <span className="w-5 h-5 bg-white text-violet-600 rounded-full text-[10px]
-                    flex items-center justify-center font-black shadow-sm">
-                    {Object.values(filters).filter(v => v).length}
+                  <span className="w-5 h-5 bg-white text-violet-600 rounded-full text-[10px] flex items-center justify-center font-black shadow-sm">
+                    {Object.values(filters).filter((v) => v).length}
                   </span>
                 )}
               </MagneticButton>
 
-              {/* Active filter pills */}
               {hasActiveFilters && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {filters.module && (
-                    <span className="inline-flex items-center gap-2 text-sm font-bold
-                      px-4 py-2 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 
-                      text-violet-700 border border-violet-200 shadow-sm animate-fade-scale">
+                    <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 text-violet-700 border border-violet-200 shadow-sm">
                       Module: {filters.module}
                       <button
-                        onClick={() => { setFilters(f => ({ ...f, module: '' })); setPage(1); }}
-                        className="text-violet-400 hover:text-pink-500 transition-colors hover:scale-110">
+                        onClick={() => {
+                          setFilters((f) => ({ ...f, module: '' }));
+                          setPage(1);
+                        }}
+                        className="text-violet-400 hover:text-pink-500 transition-colors"
+                      >
                         <X size={14} />
                       </button>
                     </span>
                   )}
+
                   {filters.faculty && (
-                    <span className="inline-flex items-center gap-2 text-sm font-bold
-                      px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-50 to-pink-50 
-                      text-fuchsia-700 border border-fuchsia-200 shadow-sm animate-fade-scale">
+                    <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-50 to-pink-50 text-fuchsia-700 border border-fuchsia-200 shadow-sm">
                       Faculty: {filters.faculty}
                       <button
-                        onClick={() => { setFilters(f => ({ ...f, faculty: '' })); setPage(1); }}
-                        className="text-fuchsia-400 hover:text-pink-500 transition-colors hover:scale-110">
+                        onClick={() => {
+                          setFilters((f) => ({ ...f, faculty: '' }));
+                          setPage(1);
+                        }}
+                        className="text-fuchsia-400 hover:text-pink-500 transition-colors"
+                      >
                         <X size={14} />
                       </button>
                     </span>
                   )}
+
+                  {filters.questionType && (
+                    <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl bg-gradient-to-r from-pink-50 to-rose-50 text-pink-700 border border-pink-200 shadow-sm">
+                      Type: {filters.questionType}
+                      <button
+                        onClick={() => {
+                          setFilters((f) => ({ ...f, questionType: '' }));
+                          setPage(1);
+                        }}
+                        className="text-pink-400 hover:text-rose-500 transition-colors"
+                      >
+                        <X size={14} />
+                      </button>
+                    </span>
+                  )}
+
                   <button
                     onClick={clearFilters}
-                    className="text-sm text-rose-500 hover:text-rose-600 font-bold
-                      transition-colors px-3 py-1 rounded-lg hover:bg-rose-50">
+                    className="text-sm text-rose-500 hover:text-rose-600 font-bold transition-colors px-3 py-1 rounded-lg hover:bg-rose-50"
+                  >
                     Clear all
                   </button>
                 </div>
@@ -659,14 +688,11 @@ export default function QuestionsPage() {
             </div>
           </ScrollReveal>
 
-          {/* Filter Panel */}
           {showFilters && (
             <TiltCard intensity={3}>
-              <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 p-8
-                shadow-2xl shadow-violet-500/10 animate-slide-down">
+              <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 p-8 shadow-2xl shadow-violet-500/10 animate-slide-down">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600
-                    flex items-center justify-center shadow-lg shadow-violet-500/30">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
                     <Filter size={18} className="text-white" />
                   </div>
                   <div>
@@ -675,23 +701,19 @@ export default function QuestionsPage() {
                   </div>
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-5">
+                <div className="grid sm:grid-cols-3 gap-5">
                   <div className="space-y-2">
                     <label className="block text-slate-600 text-xs font-bold uppercase tracking-wider">
                       Module Code
                     </label>
-                    <div className="relative group">
-                      <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400
-                        group-focus-within:text-violet-500 transition-colors" />
+                    <div className="relative">
+                      <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                       <input
-                        className="w-full py-3.5 pl-12 pr-4 text-sm rounded-2xl border-2
-                          border-slate-200 bg-white text-slate-800 placeholder-slate-400 
-                          focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10
-                          transition-all duration-300 font-medium"
+                        className="w-full py-3.5 pl-12 pr-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 transition-all duration-300 font-medium"
                         placeholder="e.g. CS3012"
                         value={filters.module}
-                        onChange={e => {
-                          setFilters(f => ({ ...f, module: e.target.value }));
+                        onChange={(e) => {
+                          setFilters((f) => ({ ...f, module: e.target.value }));
                           setPage(1);
                         }}
                       />
@@ -702,147 +724,149 @@ export default function QuestionsPage() {
                     <label className="block text-slate-600 text-xs font-bold uppercase tracking-wider">
                       Faculty
                     </label>
-                    <div className="relative group">
-                      <BookOpen size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400
-                        group-focus-within:text-fuchsia-500 transition-colors" />
-                      <input
-                        className="w-full py-3.5 pl-12 pr-4 text-sm rounded-2xl border-2
-                          border-slate-200 bg-white text-slate-800 placeholder-slate-400 
-                          focus:border-fuchsia-400 focus:outline-none focus:ring-4 focus:ring-fuchsia-500/10
-                          transition-all duration-300 font-medium"
-                        placeholder="e.g. Computing"
+                    <div className="relative">
+                      <BookOpen size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <select
+                        className="w-full py-3.5 pl-12 pr-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-fuchsia-400 focus:outline-none focus:ring-4 focus:ring-fuchsia-500/10 transition-all duration-300 font-medium appearance-none"
                         value={filters.faculty}
-                        onChange={e => {
-                          setFilters(f => ({ ...f, faculty: e.target.value }));
+                        onChange={(e) => {
+                          setFilters((f) => ({ ...f, faculty: e.target.value }));
                           setPage(1);
                         }}
-                      />
+                      >
+                        <option value="">All Faculties</option>
+                        {faculties.map((faculty) => (
+                          <option key={faculty} value={faculty}>
+                            {faculty}
+                          </option>
+                        ))}
+                      </select>
+                      <BookOpen size={0} className="hidden" />
                     </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-slate-600 text-xs font-bold uppercase tracking-wider">
+                      Question Type
+                    </label>
+                    <select
+                      className="w-full py-3.5 px-4 text-sm rounded-2xl border-2 border-slate-200 bg-white text-slate-800 focus:border-pink-400 focus:outline-none focus:ring-4 focus:ring-pink-500/10 transition-all duration-300 font-medium appearance-none"
+                      value={filters.questionType}
+                      onChange={(e) => {
+                        setFilters((f) => ({ ...f, questionType: e.target.value }));
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">All Types</option>
+                      <option value="essay">Essay</option>
+                      <option value="mcq">MCQ</option>
+                      <option value="multiple_choice_question">Multiple Choice Question</option>
+                    </select>
                   </div>
                 </div>
               </div>
             </TiltCard>
           )}
 
-          {/* ── Questions List ── */}
           {loading ? (
             <div className="space-y-5">
-              {Array(5).fill(0).map((_, i) => (
-                <SkeletonQuestion key={i} index={i} />
-              ))}
+              {Array(5)
+                .fill(0)
+                .map((_, i) => (
+                  <SkeletonQuestion key={i} index={i} />
+                ))}
             </div>
           ) : questions.length === 0 ? (
             <ScrollReveal>
               <div className="text-center py-24 space-y-6">
-                <div className="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-violet-100 to-fuchsia-100
-                  border border-violet-200 flex items-center justify-center shadow-xl shadow-violet-500/20">
+                <div className="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-violet-100 to-fuchsia-100 border border-violet-200 flex items-center justify-center shadow-xl shadow-violet-500/20">
                   <MessageSquare size={40} className="text-violet-400" />
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-2xl font-display font-bold text-slate-800">
-                    No questions yet
+                    No questions found
                   </h3>
                   <p className="text-slate-500 max-w-md mx-auto">
-                    Be the first to ask a question! Your peers are ready to help.
+                    Try adjusting your filters or be the first to ask a question.
                   </p>
                 </div>
                 <MagneticButton
                   to="/ask"
-                  className="inline-flex items-center gap-2 px-8 py-3 rounded-2xl
-                    bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white
-                    font-bold shadow-xl shadow-violet-500/30 hover:shadow-2xl 
-                    hover:shadow-violet-500/40 transition-all duration-300"
+                  className="inline-flex items-center gap-2 px-8 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white font-bold shadow-xl shadow-violet-500/30 hover:shadow-2xl hover:shadow-violet-500/40 transition-all duration-300"
                 >
                   <MessageSquare size={16} /> Ask a Question
                 </MagneticButton>
               </div>
             </ScrollReveal>
           ) : (
-            <div className="space-y-5">
-              {questions.map((q, i) => (
-                <QuestionCard key={q._id} q={q} index={i} />
-              ))}
+            <div className="space-y-8">
+              {urgentQuestions.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Zap size={20} className="text-fuchsia-500" />
+                    <h2 className="text-xl font-bold text-slate-800">Urgent Questions</h2>
+                  </div>
+                  <div className="space-y-5">
+                    {urgentQuestions.map((q, i) => (
+                      <QuestionCard key={q._id} q={q} index={i} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              <div className="space-y-4">
+                {urgentQuestions.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <MessageSquare size={20} className="text-violet-500" />
+                    <h2 className="text-xl font-bold text-slate-800">Regular Questions</h2>
+                  </div>
+                )}
+                <div className="space-y-5">
+                  {regularQuestions.map((q, i) => (
+                    <QuestionCard key={q._id} q={q} index={i} />
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
-          {/* ── Pagination ── */}
           {pages > 1 && (
             <ScrollReveal>
               <div className="flex flex-col items-center gap-4 pt-8">
                 <div className="flex items-center gap-2">
                   <MagneticButton
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="flex items-center gap-2 px-5 py-3 rounded-xl
-                      bg-white/80 backdrop-blur-sm border-2 border-slate-200 text-slate-700
-                      text-sm font-bold hover:border-violet-300 hover:text-violet-600 hover:shadow-lg
-                      disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300"
+                    className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white/80 backdrop-blur-sm border-2 border-slate-200 text-slate-700 text-sm font-bold hover:border-violet-300 hover:text-violet-600 hover:shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300"
                   >
                     <ArrowLeft size={16} /> Previous
                   </MagneticButton>
 
                   <div className="flex gap-1.5">
-                    {page > 3 && pages > 5 && (
-                      <>
-                        <button
-                          onClick={() => setPage(1)}
-                          className="w-11 h-11 rounded-xl text-sm font-bold
-                            bg-white/80 border-2 border-slate-200 text-slate-600
-                            hover:border-violet-300 hover:text-violet-600 hover:shadow-md transition-all duration-300"
-                        >
-                          1
-                        </button>
-                        {page > 4 && (
-                          <span className="w-11 h-11 flex items-center justify-center text-slate-400">
-                            •••
-                          </span>
-                        )}
-                      </>
-                    )}
-                    {getPageRange().map(p => (
+                    {getPageRange().map((p) => (
                       <MagneticButton
                         key={p}
                         onClick={() => setPage(p)}
-                        className={`w-11 h-11 rounded-xl text-sm font-bold transition-all duration-300 ${p === page
+                        className={`w-11 h-11 rounded-xl text-sm font-bold transition-all duration-300 ${
+                          p === page
                             ? 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 text-white shadow-xl shadow-violet-500/30 scale-110'
                             : 'bg-white/80 border-2 border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-600 hover:shadow-md'
-                          }`}
+                        }`}
                       >
                         {p}
                       </MagneticButton>
                     ))}
-                    {page < pages - 2 && pages > 5 && (
-                      <>
-                        {page < pages - 3 && (
-                          <span className="w-11 h-11 flex items-center justify-center text-slate-400">
-                            •••
-                          </span>
-                        )}
-                        <button
-                          onClick={() => setPage(pages)}
-                          className="w-11 h-11 rounded-xl text-sm font-bold
-                            bg-white/80 border-2 border-slate-200 text-slate-600
-                            hover:border-violet-300 hover:text-violet-600 hover:shadow-md transition-all duration-300"
-                        >
-                          {pages}
-                        </button>
-                      </>
-                    )}
                   </div>
 
                   <MagneticButton
-                    onClick={() => setPage(p => Math.min(pages, p + 1))}
+                    onClick={() => setPage((p) => Math.min(pages, p + 1))}
                     disabled={page === pages}
-                    className="flex items-center gap-2 px-5 py-3 rounded-xl
-                      bg-white/80 backdrop-blur-sm border-2 border-slate-200 text-slate-700
-                      text-sm font-bold hover:border-violet-300 hover:text-violet-600 hover:shadow-lg
-                      disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300"
+                    className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white/80 backdrop-blur-sm border-2 border-slate-200 text-slate-700 text-sm font-bold hover:border-violet-300 hover:text-violet-600 hover:shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300"
                   >
                     Next <ArrowRight size={16} />
                   </MagneticButton>
                 </div>
 
-                {/* Result count */}
                 <p className="text-slate-400 text-sm font-medium">
                   Showing{' '}
                   <span className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-fuchsia-600">
@@ -858,30 +882,29 @@ export default function QuestionsPage() {
             </ScrollReveal>
           )}
 
-          {/* ── Bottom CTA ── */}
           {!loading && questions.length > 0 && (
             <ScrollReveal delay={200}>
               <TiltCard intensity={3}>
                 <div className="relative rounded-3xl overflow-hidden mt-12">
                   <div className="absolute inset-0 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-pink-600 animate-gradient-x" />
-                  
-                  {/* Mesh pattern */}
-                  <div className="absolute inset-0 opacity-10" style={{
-                    backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)',
-                    backgroundSize: '24px 24px',
-                  }} />
 
-                  {/* Floating decorations */}
+                  <div
+                    className="absolute inset-0 opacity-10"
+                    style={{
+                      backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)',
+                      backgroundSize: '24px 24px',
+                    }}
+                  />
+
                   <div className="absolute top-6 left-8 w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center animate-pulse">
                     <Star size={20} className="text-white/70" />
                   </div>
-                  <div className="absolute bottom-8 right-10 w-10 h-10 rounded-lg bg-white/10 backdrop-blur-sm flex items-center justify-center animate-pulse" style={{ animationDelay: '0.5s' }}>
+                  <div className="absolute bottom-8 right-10 w-10 h-10 rounded-lg bg-white/10 backdrop-blur-sm flex items-center justify-center animate-pulse">
                     <Heart size={16} className="text-white/70" />
                   </div>
 
                   <div className="relative z-10 px-8 sm:px-12 py-12 sm:py-16 text-center space-y-6">
-                    <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full
-                      bg-white/15 backdrop-blur-sm text-white/95 text-sm font-semibold border border-white/20">
+                    <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/15 backdrop-blur-sm text-white/95 text-sm font-semibold border border-white/20">
                       <HelpCircle size={16} />
                       Have a question?
                     </div>
@@ -895,10 +918,7 @@ export default function QuestionsPage() {
                     </p>
                     <MagneticButton
                       to="/ask"
-                      className="group inline-flex items-center gap-3 px-10 py-4
-                        rounded-2xl bg-white text-violet-700 font-bold text-lg shadow-2xl
-                        shadow-black/20 hover:shadow-3xl hover:-translate-y-1
-                        transition-all duration-500"
+                      className="group inline-flex items-center gap-3 px-10 py-4 rounded-2xl bg-white text-violet-700 font-bold text-lg shadow-2xl shadow-black/20 hover:shadow-3xl hover:-translate-y-1 transition-all duration-500"
                     >
                       <Rocket size={20} />
                       Ask a Question

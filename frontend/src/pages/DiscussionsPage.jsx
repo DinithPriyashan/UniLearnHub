@@ -86,10 +86,10 @@ function VoiceRecorder({ onRecorded, disabled = false, compact = false }) {
       type="button"
       onClick={isRecording ? stopRecording : startRecording}
       disabled={disabled}
-      className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
+      className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition-all duration-300 ${
         isRecording
-          ? 'border-rose-300 bg-rose-50 text-rose-600'
-          : 'border-teal-200 bg-teal-50 text-teal-700 hover:border-teal-300 hover:bg-teal-100'
+          ? 'border-rose-300 bg-rose-50 text-rose-600 shadow-lg shadow-rose-500/20'
+          : 'border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300 hover:bg-violet-100 hover:shadow-md'
       } ${compact ? 'px-3 py-2 text-xs' : ''}`}
     >
       {isRecording ? <MicOff size={compact ? 14 : 16} /> : <Mic size={compact ? 14 : 16} />}
@@ -107,12 +107,12 @@ function MediaPreview({ imageUrl, audioUrl }) {
         <img
           src={imageUrl}
           alt="Discussion attachment"
-          className="max-h-80 w-full rounded-2xl border border-slate-200 object-cover"
+          className="max-h-80 w-full rounded-2xl border border-violet-200 object-cover shadow-lg shadow-violet-500/10"
         />
       )}
       {audioUrl && (
-        <div className="rounded-2xl border border-teal-100 bg-teal-50/80 p-3">
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-700">
+        <div className="rounded-2xl border border-fuchsia-200 bg-gradient-to-r from-fuchsia-50 to-pink-50 p-3 shadow-md">
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-fuchsia-700">
             <Volume2 size={15} />
             Voice note
           </div>
@@ -259,336 +259,387 @@ export default function DiscussionsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.12),_transparent_28%),radial-gradient(circle_at_bottom_right,_rgba(244,114,182,0.12),_transparent_24%),linear-gradient(180deg,_#f8fafc_0%,_#ffffff_52%,_#f8fafc_100%)]">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <section className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 px-6 py-10 text-white shadow-[0_30px_120px_-40px_rgba(15,23,42,0.8)] sm:px-10">
-          <div className="absolute inset-0 opacity-60">
-            <div className="absolute -left-16 top-0 h-56 w-56 rounded-full bg-teal-500/20 blur-3xl" />
-            <div className="absolute bottom-0 right-0 h-72 w-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
-          </div>
-          <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-teal-200">
-                <Sparkles size={15} />
-                Student help room
-              </div>
-              <div className="space-y-3">
-                <h1 className="max-w-3xl font-display text-4xl font-black tracking-tight text-white sm:text-5xl">
-                  Discussions
-                </h1>
-                <p className="max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-                  Share a snapped question, ask for help with a diagram, or send a quick voice note.
-                  Students can open threads, and both students and admins can reply.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3 text-sm">
-                <span className="rounded-full border border-teal-400/20 bg-teal-400/10 px-4 py-2 font-semibold text-teal-200">
-                  {discussionCountLabel}
-                </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 font-semibold text-slate-200">
-                  Photo and voice attachments enabled
-                </span>
-              </div>
+    <>
+      <style>{`
+        @keyframes gradient-shift {
+          0%, 100% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+        }
+        .animate-gradient {
+          background-size: 200% 200%;
+          animation: gradient-shift 8s ease infinite;
+        }
+        @keyframes shimmer {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(200%); }
+        }
+        .animate-shimmer {
+          background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+          animation: shimmer 2s ease-in-out infinite;
+        }
+      `}</style>
+
+      <div className="min-h-screen bg-gradient-to-br from-violet-50/30 via-fuchsia-50/20 to-pink-50/30">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          {/* Hero Header */}
+          <section className="relative overflow-hidden rounded-[2rem] border border-violet-200/50 bg-gradient-to-br from-violet-600 via-fuchsia-600 to-pink-600 px-6 py-10 text-white shadow-2xl shadow-violet-500/25 sm:px-10">
+            <div className="absolute inset-0 opacity-30">
+              <div className="absolute -left-16 top-0 h-56 w-56 rounded-full bg-white/20 blur-3xl" />
+              <div className="absolute bottom-0 right-0 h-72 w-72 rounded-full bg-pink-400/30 blur-3xl" />
             </div>
 
-            <button
-              type="button"
-              onClick={() => fetchDiscussions(true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-2 self-start rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-60 lg:self-auto"
-            >
-              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-              Refresh
-            </button>
-          </div>
-        </section>
-
-        <div className="mt-8 grid gap-8 xl:grid-cols-[420px_minmax(0,1fr)]">
-          <aside className="space-y-6">
-            <div className="rounded-[2rem] border border-slate-200 bg-white/90 p-6 shadow-[0_25px_80px_-50px_rgba(15,23,42,0.35)] backdrop-blur">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/25">
-                  <PlusCircle size={22} />
+            {/* Animated gradient overlay */}
+            <div className="absolute inset-0 bg-gradient-to-r from-violet-500/20 via-fuchsia-500/20 to-pink-500/20 animate-gradient" />
+            
+            <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+              <div className="space-y-5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 backdrop-blur-sm px-4 py-2 text-sm font-semibold text-white shadow-lg">
+                  <Sparkles size={15} className="animate-pulse" />
+                  Student help room
+                  <span className="flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-pink-300 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                  </span>
                 </div>
-                <div>
-                  <h2 className="font-display text-xl font-bold text-slate-800">Start A Discussion</h2>
-                  <p className="text-sm text-slate-500">Students can open a new help thread here.</p>
+
+                <div className="space-y-3">
+                  <h1 className="max-w-3xl font-display text-4xl font-black tracking-tight text-white sm:text-5xl drop-shadow-lg">
+                    Discussions
+                  </h1>
+                  <p className="max-w-2xl text-base leading-7 text-violet-100 sm:text-lg">
+                    Share a snapped question, ask for help with a diagram, or send a quick voice note.
+                    Students can open threads, and both students and admins can reply.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-3 text-sm">
+                  <span className="rounded-full border border-white/30 bg-white/15 backdrop-blur-sm px-4 py-2 font-semibold text-white shadow-lg">
+                    {discussionCountLabel}
+                  </span>
+                  <span className="rounded-full border border-pink-300/30 bg-pink-400/20 backdrop-blur-sm px-4 py-2 font-semibold text-white shadow-lg">
+                    Photo and voice attachments enabled
+                  </span>
                 </div>
               </div>
 
-              {!canCreateThread ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                  {user?.role === 'admin'
-                    ? 'Admins can review and reply to discussions, but only students can start new threads.'
-                    : 'Please sign in as a student account to open a new discussion.'}
+              <button
+                type="button"
+                onClick={() => fetchDiscussions(true)}
+                disabled={refreshing}
+                className="inline-flex items-center gap-2 self-start rounded-2xl border-2 border-white/30 bg-white/10 backdrop-blur-sm px-5 py-3 text-sm font-semibold text-white transition-all hover:bg-white/20 hover:border-white/50 hover:shadow-xl disabled:opacity-60 lg:self-auto"
+              >
+                <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+                Refresh
+              </button>
+            </div>
+          </section>
+
+          <div className="mt-8 grid gap-8 xl:grid-cols-[420px_minmax(0,1fr)]">
+            {/* Sidebar - Create Discussion */}
+            <aside className="space-y-6">
+              <div className="rounded-[2rem] border border-violet-200 bg-white/90 backdrop-blur-sm p-6 shadow-2xl shadow-violet-500/20">
+                <div className="mb-5 flex items-center gap-3">
+                  <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-lg shadow-fuchsia-500/30">
+                    <PlusCircle size={22} />
+                    <div className="absolute inset-0 rounded-2xl overflow-hidden">
+                      <div className="absolute inset-0 animate-shimmer" />
+                    </div>
+                  </div>
+                  <div>
+                    <h2 className="font-display text-xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                      Start A Discussion
+                    </h2>
+                    <p className="text-sm text-violet-500">Students can open a new help thread here.</p>
+                  </div>
+                </div>
+
+                {!canCreateThread ? (
+                  <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 text-sm text-amber-800">
+                    {user?.role === 'admin'
+                      ? 'Admins can review and reply to discussions, but only students can start new threads.'
+                      : 'Please sign in as a student account to open a new discussion.'}
+                  </div>
+                ) : (
+                  <form className="space-y-4" onSubmit={handleCreateDiscussion}>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
+                        Title
+                      </label>
+                      <input
+                        className="w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
+                        placeholder="Example: Can someone explain this integration step?"
+                        value={threadForm.title}
+                        onChange={(e) => setThreadForm((prev) => ({ ...prev, title: e.target.value }))}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
+                        Message
+                      </label>
+                      <textarea
+                        className="min-h-[150px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
+                        placeholder="Add context, what you tried, or what part is confusing."
+                        value={threadForm.content}
+                        onChange={(e) => setThreadForm((prev) => ({ ...prev, content: e.target.value }))}
+                      />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50 px-4 py-3 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-100 hover:shadow-md">
+                        <ImageIcon size={16} className="text-fuchsia-500" />
+                        Add Photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => setThreadForm((prev) => ({ ...prev, image: e.target.files?.[0] || null }))}
+                        />
+                      </label>
+
+                      <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-pink-200 bg-pink-50 px-4 py-3 text-sm font-semibold text-pink-700 transition-all hover:border-pink-300 hover:bg-pink-100 hover:shadow-md">
+                        <Volume2 size={16} className="text-pink-500" />
+                        Upload Audio
+                        <input
+                          type="file"
+                          accept="audio/*"
+                          className="hidden"
+                          onChange={(e) => setThreadForm((prev) => ({ ...prev, audio: e.target.files?.[0] || null }))}
+                        />
+                      </label>
+                    </div>
+
+                    <VoiceRecorder
+                      onRecorded={(file) => setThreadForm((prev) => ({ ...prev, audio: file }))}
+                      disabled={submitting}
+                    />
+
+                    {(threadForm.image || threadForm.audio) && (
+                      <div className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-fuchsia-50 p-4 text-sm text-violet-700">
+                        {threadForm.image && <p className="flex items-center gap-2"><ImageIcon size={14} /> Photo ready: {threadForm.image.name}</p>}
+                        {threadForm.audio && <p className="flex items-center gap-2 mt-1"><Volume2 size={14} /> Audio ready: {threadForm.audio.name}</p>}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="relative inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-4 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/40 disabled:opacity-60 overflow-hidden animate-gradient"
+                    >
+                      <div className="absolute inset-0 animate-shimmer" />
+                      <Send size={16} className="relative z-10" />
+                      <span className="relative z-10">{submitting ? 'Posting...' : 'Post Discussion'}</span>
+                    </button>
+                  </form>
+                )}
+              </div>
+            </aside>
+
+            {/* Main Content - Discussions List */}
+            <section className="space-y-5">
+              {loading ? (
+                Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="animate-pulse rounded-[2rem] border border-violet-200 bg-white/80 backdrop-blur-sm p-6 shadow-lg">
+                    <div className="mb-4 h-6 w-2/3 rounded-lg bg-gradient-to-r from-violet-100 to-fuchsia-100" />
+                    <div className="mb-2 h-4 w-full rounded-lg bg-violet-50" />
+                    <div className="mb-5 h-4 w-4/5 rounded-lg bg-fuchsia-50" />
+                    <div className="h-28 rounded-2xl bg-gradient-to-r from-pink-50 to-violet-50" />
+                  </div>
+                ))
+              ) : discussions.length === 0 ? (
+                <div className="rounded-[2rem] border-2 border-dashed border-violet-300 bg-white/80 backdrop-blur-sm p-14 text-center shadow-xl shadow-violet-500/10">
+                  <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-100 to-fuchsia-100 text-violet-500 shadow-lg shadow-violet-500/20">
+                    <MessagesSquare size={34} />
+                  </div>
+                  <h3 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                    No discussions yet
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-violet-500">
+                    Start the first thread with a typed question, a snapped photo, or a voice note and let the community help.
+                  </p>
                 </div>
               ) : (
-                <form className="space-y-4" onSubmit={handleCreateDiscussion}>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">
-                      Title
-                    </label>
-                    <input
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-100"
-                      placeholder="Example: Can someone explain this integration step?"
-                      value={threadForm.title}
-                      onChange={(e) => setThreadForm((prev) => ({ ...prev, title: e.target.value }))}
-                    />
-                  </div>
+                discussions.map((discussion) => {
+                  const replyForm = replyForms[discussion._id] || { content: '', image: null, audio: null };
 
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">
-                      Message
-                    </label>
-                    <textarea
-                      className="min-h-[150px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-100"
-                      placeholder="Add context, what you tried, or what part is confusing."
-                      value={threadForm.content}
-                      onChange={(e) => setThreadForm((prev) => ({ ...prev, content: e.target.value }))}
-                    />
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:border-fuchsia-300 hover:bg-fuchsia-50">
-                      <ImageIcon size={16} className="text-fuchsia-500" />
-                      Add Photo
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => setThreadForm((prev) => ({ ...prev, image: e.target.files?.[0] || null }))}
-                      />
-                    </label>
-
-                    <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50">
-                      <Volume2 size={16} className="text-sky-500" />
-                      Upload Audio
-                      <input
-                        type="file"
-                        accept="audio/*"
-                        className="hidden"
-                        onChange={(e) => setThreadForm((prev) => ({ ...prev, audio: e.target.files?.[0] || null }))}
-                      />
-                    </label>
-                  </div>
-
-                  <VoiceRecorder
-                    onRecorded={(file) => setThreadForm((prev) => ({ ...prev, audio: file }))}
-                    disabled={submitting}
-                  />
-
-                  {(threadForm.image || threadForm.audio) && (
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                      {threadForm.image && <p>Photo ready: {threadForm.image.name}</p>}
-                      {threadForm.audio && <p>Audio ready: {threadForm.audio.name}</p>}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-500 px-5 py-4 text-sm font-bold text-white shadow-lg shadow-teal-500/25 transition hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-60"
-                  >
-                    <Send size={16} />
-                    {submitting ? 'Posting...' : 'Post Discussion'}
-                  </button>
-                </form>
-              )}
-            </div>
-          </aside>
-
-          <section className="space-y-5">
-            {loading ? (
-              Array.from({ length: 3 }).map((_, index) => (
-                <div key={index} className="animate-pulse rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
-                  <div className="mb-4 h-6 w-2/3 rounded-lg bg-slate-100" />
-                  <div className="mb-2 h-4 w-full rounded-lg bg-slate-100" />
-                  <div className="mb-5 h-4 w-4/5 rounded-lg bg-slate-100" />
-                  <div className="h-28 rounded-2xl bg-slate-100" />
-                </div>
-              ))
-            ) : discussions.length === 0 ? (
-              <div className="rounded-[2rem] border border-dashed border-slate-300 bg-white/80 p-14 text-center shadow-sm">
-                <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-teal-50 text-teal-500">
-                  <MessagesSquare size={34} />
-                </div>
-                <h3 className="font-display text-2xl font-bold text-slate-800">No discussions yet</h3>
-                <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">
-                  Start the first thread with a typed question, a snapped photo, or a voice note and let the community help.
-                </p>
-              </div>
-            ) : (
-              discussions.map((discussion) => {
-                const replyForm = replyForms[discussion._id] || { content: '', image: null, audio: null };
-
-                return (
-                  <article
-                    key={discussion._id}
-                    className="rounded-[2rem] border border-slate-200 bg-white/95 p-6 shadow-[0_25px_80px_-50px_rgba(15,23,42,0.35)]"
-                  >
-                    <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="flex-1 space-y-4">
-                        <div className="flex items-start gap-4">
-                          <div
-                            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg ${
-                              discussion.author?.role === 'admin'
-                                ? 'bg-gradient-to-br from-amber-400 to-orange-500 shadow-amber-500/20'
-                                : 'bg-gradient-to-br from-teal-500 to-emerald-500 shadow-teal-500/20'
-                            }`}
-                          >
-                            {discussion.author?.role === 'admin' ? <Shield size={18} /> : <User size={18} />}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="font-display text-2xl font-bold text-slate-800">
-                                {discussion.title}
-                              </h2>
-                              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                {discussion.author?.role || 'student'}
-                              </span>
+                  return (
+                    <article
+                      key={discussion._id}
+                      className="rounded-[2rem] border border-violet-200 bg-white/95 backdrop-blur-sm p-6 shadow-2xl shadow-violet-500/15 hover:shadow-fuchsia-500/20 transition-shadow duration-300"
+                    >
+                      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="flex-1 space-y-4">
+                          <div className="flex items-start gap-4">
+                            <div
+                              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg ${
+                                discussion.author?.role === 'admin'
+                                  ? 'bg-gradient-to-br from-amber-400 to-orange-500 shadow-amber-500/25'
+                                  : 'bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 shadow-fuchsia-500/30'
+                              }`}
+                            >
+                              {discussion.author?.role === 'admin' ? <Shield size={18} /> : <User size={18} />}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-slate-500">
-                              <span className="font-semibold text-slate-700">
-                                {discussion.author?.name || 'Anonymous'}
-                              </span>
-                              <span className="inline-flex items-center gap-1">
-                                <Clock3 size={14} />
-                                {formatDate(discussion.createdAt)}
-                              </span>
-                              <span className="inline-flex items-center gap-1">
-                                <MessageCircle size={14} />
-                                {discussion.replies?.length || 0} replies
-                              </span>
-                            </div>
-                          </div>
-                        </div>
 
-                        {discussion.content && (
-                          <p className="whitespace-pre-wrap text-[15px] leading-7 text-slate-600">
-                            {discussion.content}
-                          </p>
-                        )}
-
-                        <MediaPreview imageUrl={discussion.imageUrl} audioUrl={discussion.audioUrl} />
-                      </div>
-                    </div>
-
-                    <div className="mt-6 rounded-[1.5rem] border border-slate-200 bg-slate-50/80 p-4">
-                      <div className="mb-4 flex items-center justify-between gap-3">
-                        <h3 className="font-display text-lg font-bold text-slate-800">Replies</h3>
-                        <button
-                          type="button"
-                          onClick={() => setOpenReplyId((prev) => (prev === discussion._id ? '' : discussion._id))}
-                          className="rounded-xl border border-teal-200 bg-white px-4 py-2 text-sm font-semibold text-teal-700 transition hover:border-teal-300 hover:bg-teal-50"
-                        >
-                          {openReplyId === discussion._id ? 'Close Reply' : 'Reply'}
-                        </button>
-                      </div>
-
-                      <div className="space-y-3">
-                        {(discussion.replies || []).length === 0 ? (
-                          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-5 text-sm text-slate-500">
-                            No replies yet. Be the first to help.
-                          </div>
-                        ) : (
-                          discussion.replies.map((reply) => (
-                            <div key={reply._id} className="rounded-2xl border border-white bg-white p-4 shadow-sm">
-                              <div className="mb-3 flex items-center gap-3">
-                                <div
-                                  className={`flex h-10 w-10 items-center justify-center rounded-xl text-white ${
-                                    reply.author?.role === 'admin'
-                                      ? 'bg-gradient-to-br from-amber-400 to-orange-500'
-                                      : 'bg-gradient-to-br from-sky-500 to-indigo-500'
-                                  }`}
-                                >
-                                  {reply.author?.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
-                                </div>
-                                <div>
-                                  <div className="text-sm font-semibold text-slate-800">
-                                    {reply.author?.name || 'Anonymous'}
-                                  </div>
-                                  <div className="text-xs text-slate-500">{formatDate(reply.createdAt)}</div>
-                                </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                                  {discussion.title}
+                                </h2>
+                                <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${
+                                  discussion.author?.role === 'admin'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-violet-100 text-violet-600'
+                                }`}>
+                                  {discussion.author?.role || 'student'}
+                                </span>
                               </div>
-
-                              {reply.content && (
-                                <p className="mb-3 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                                  {reply.content}
-                                </p>
-                              )}
-
-                              <MediaPreview imageUrl={reply.imageUrl} audioUrl={reply.audioUrl} />
+                              <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-violet-500">
+                                <span className="font-semibold text-violet-700">
+                                  {discussion.author?.name || 'Anonymous'}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock3 size={14} />
+                                  {formatDate(discussion.createdAt)}
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-fuchsia-50 px-2 py-0.5 text-fuchsia-600 font-semibold">
+                                  <MessageCircle size={14} />
+                                  {discussion.replies?.length || 0}
+                                </span>
+                              </div>
                             </div>
-                          ))
-                        )}
-                      </div>
-
-                      {openReplyId === discussion._id && (
-                        <div className="mt-4 space-y-4 rounded-[1.5rem] border border-teal-100 bg-white p-4">
-                          <textarea
-                            className="min-h-[120px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-100"
-                            placeholder="Write a helpful reply, attach a corrected photo, or send a voice explanation."
-                            value={replyForm.content}
-                            onChange={(e) => setReplyField(discussion._id, 'content', e.target.value)}
-                          />
-
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:border-fuchsia-300 hover:bg-fuchsia-50">
-                              <ImageIcon size={16} className="text-fuchsia-500" />
-                              Add Photo
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => setReplyField(discussion._id, 'image', e.target.files?.[0] || null)}
-                              />
-                            </label>
-
-                            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50">
-                              <Volume2 size={16} className="text-sky-500" />
-                              Upload Audio
-                              <input
-                                type="file"
-                                accept="audio/*"
-                                className="hidden"
-                                onChange={(e) => setReplyField(discussion._id, 'audio', e.target.files?.[0] || null)}
-                              />
-                            </label>
                           </div>
 
-                          <VoiceRecorder
-                            compact
-                            disabled={replyingId === discussion._id}
-                            onRecorded={(file) => setReplyField(discussion._id, 'audio', file)}
-                          />
-
-                          {(replyForm.image || replyForm.audio) && (
-                            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                              {replyForm.image && <p>Photo ready: {replyForm.image.name}</p>}
-                              {replyForm.audio && <p>Audio ready: {replyForm.audio.name}</p>}
-                            </div>
+                          {discussion.content && (
+                            <p className="whitespace-pre-wrap text-[15px] leading-7 text-violet-700">
+                              {discussion.content}
+                            </p>
                           )}
 
+                          <MediaPreview imageUrl={discussion.imageUrl} audioUrl={discussion.audioUrl} />
+                        </div>
+                      </div>
+
+                      {/* Replies Section */}
+                      <div className="mt-6 rounded-[1.5rem] border border-violet-200 bg-gradient-to-br from-violet-50/50 to-fuchsia-50/30 p-4">
+                        <div className="mb-4 flex items-center justify-between gap-3">
+                          <h3 className="font-display text-lg font-bold bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
+                            Replies
+                          </h3>
                           <button
                             type="button"
-                            onClick={() => handleReply(discussion._id)}
-                            disabled={replyingId === discussion._id}
-                            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 via-cyan-500 to-teal-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 disabled:opacity-60"
+                            onClick={() => setOpenReplyId((prev) => (prev === discussion._id ? '' : discussion._id))}
+                            className="rounded-xl border-2 border-fuchsia-200 bg-white px-4 py-2 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:shadow-md"
                           >
-                            <Send size={15} />
-                            {replyingId === discussion._id ? 'Sending...' : 'Send Reply'}
+                            {openReplyId === discussion._id ? 'Close Reply' : 'Reply'}
                           </button>
                         </div>
-                      )}
-                    </div>
-                  </article>
-                );
-              })
-            )}
-          </section>
+
+                        <div className="space-y-3">
+                          {(discussion.replies || []).length === 0 ? (
+                            <div className="rounded-2xl border-2 border-dashed border-violet-200 bg-white px-4 py-5 text-sm text-violet-500">
+                              No replies yet. Be the first to help.
+                            </div>
+                          ) : (
+                            discussion.replies.map((reply) => (
+                              <div key={reply._id} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-md hover:shadow-lg transition-shadow">
+                                <div className="mb-3 flex items-center gap-3">
+                                  <div
+                                    className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md ${
+                                      reply.author?.role === 'admin'
+                                        ? 'bg-gradient-to-br from-amber-400 to-orange-500'
+                                        : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'
+                                    }`}
+                                  >
+                                    {reply.author?.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
+                                  </div>
+                                  <div>
+                                    <div className="text-sm font-semibold text-violet-800">
+                                      {reply.author?.name || 'Anonymous'}
+                                    </div>
+                                    <div className="text-xs text-violet-500">{formatDate(reply.createdAt)}</div>
+                                  </div>
+                                </div>
+
+                                {reply.content && (
+                                  <p className="mb-3 whitespace-pre-wrap text-sm leading-6 text-violet-700">
+                                    {reply.content}
+                                  </p>
+                                )}
+
+                                <MediaPreview imageUrl={reply.imageUrl} audioUrl={reply.audioUrl} />
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        {/* Reply Form */}
+                        {openReplyId === discussion._id && (
+                          <div className="mt-4 space-y-4 rounded-[1.5rem] border-2 border-fuchsia-200 bg-white p-4 shadow-lg">
+                            <textarea
+                              className="min-h-[120px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
+                              placeholder="Write a helpful reply, attach a corrected photo, or send a voice explanation."
+                              value={replyForm.content}
+                              onChange={(e) => setReplyField(discussion._id, 'content', e.target.value)}
+                            />
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50 px-4 py-3 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-100 hover:shadow-md">
+                                <ImageIcon size={16} className="text-fuchsia-500" />
+                                Add Photo
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => setReplyField(discussion._id, 'image', e.target.files?.[0] || null)}
+                                />
+                              </label>
+
+                              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-pink-200 bg-pink-50 px-4 py-3 text-sm font-semibold text-pink-700 transition-all hover:border-pink-300 hover:bg-pink-100 hover:shadow-md">
+                                <Volume2 size={16} className="text-pink-500" />
+                                Upload Audio
+                                <input
+                                  type="file"
+                                  accept="audio/*"
+                                  className="hidden"
+                                  onChange={(e) => setReplyField(discussion._id, 'audio', e.target.files?.[0] || null)}
+                                />
+                              </label>
+                            </div>
+
+                            <VoiceRecorder
+                              compact
+                              disabled={replyingId === discussion._id}
+                              onRecorded={(file) => setReplyField(discussion._id, 'audio', file)}
+                            />
+
+                            {(replyForm.image || replyForm.audio) && (
+                              <div className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-fuchsia-50 p-3 text-sm text-violet-700">
+                                {replyForm.image && <p className="flex items-center gap-2"><ImageIcon size={14} /> Photo ready: {replyForm.image.name}</p>}
+                                {replyForm.audio && <p className="flex items-center gap-2 mt-1"><Volume2 size={14} /> Audio ready: {replyForm.audio.name}</p>}
+                              </div>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleReply(discussion._id)}
+                              disabled={replyingId === discussion._id}
+                              className="relative inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-3 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/40 disabled:opacity-60 overflow-hidden animate-gradient"
+                            >
+                              <div className="absolute inset-0 animate-shimmer" />
+                              <Send size={15} className="relative z-10" />
+                              <span className="relative z-10">{replyingId === discussion._id ? 'Sending...' : 'Send Reply'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </section>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
