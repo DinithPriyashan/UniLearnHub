@@ -867,7 +867,7 @@ export default function UploadPage() {
                         value={form.year}
                         onChange={e => set('year', e.target.value)}
                       >
-                        {[1, 2, 3, 4, 5].map(y => (
+                        {[1, 2, 3, 4].map(y => (
                           <option key={y} value={y}>Year {y}</option>
                         ))}
                       </select>
