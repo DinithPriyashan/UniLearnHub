@@ -18,6 +18,9 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+const DISCUSSION_TITLE_MAX_LENGTH = 120;
+const DISCUSSION_MESSAGE_MAX_LENGTH = 1000;
+
 function VoiceRecorder({ onRecorded, disabled = false, compact = false }) {
   const [isRecording, setIsRecording] = useState(false);
   const [supported, setSupported] = useState(false);
@@ -98,17 +101,23 @@ function VoiceRecorder({ onRecorded, disabled = false, compact = false }) {
   );
 }
 
-function MediaPreview({ imageUrl, audioUrl }) {
+function MediaPreview({ imageUrl, audioUrl, onImageClick }) {
   if (!imageUrl && !audioUrl) return null;
 
   return (
     <div className="space-y-3">
       {imageUrl && (
-        <img
-          src={imageUrl}
-          alt="Discussion attachment"
-          className="max-h-80 w-full rounded-2xl border border-violet-200 object-cover shadow-lg shadow-violet-500/10"
-        />
+        <button
+          type="button"
+          onClick={() => onImageClick?.(imageUrl)}
+          className="block w-full overflow-hidden rounded-2xl border border-violet-200 shadow-lg shadow-violet-500/10 transition-transform hover:scale-[1.01]"
+        >
+          <img
+            src={imageUrl}
+            alt="Discussion attachment"
+            className="max-h-80 w-full object-cover"
+          />
+        </button>
       )}
       {audioUrl && (
         <div className="rounded-2xl border border-fuchsia-200 bg-gradient-to-r from-fuchsia-50 to-pink-50 p-3 shadow-md">
@@ -143,6 +152,7 @@ export default function DiscussionsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [replyingId, setReplyingId] = useState('');
   const [openReplyId, setOpenReplyId] = useState('');
+  const [previewImageUrl, setPreviewImageUrl] = useState('');
 
   const [threadForm, setThreadForm] = useState({
     title: '',
@@ -153,7 +163,10 @@ export default function DiscussionsPage() {
 
   const [replyForms, setReplyForms] = useState({});
 
+  const canAccessDiscussions = ['student', 'admin'].includes(user?.role);
   const canCreateThread = user?.role === 'student';
+  const canReply = canAccessDiscussions;
+  const canSubmitDiscussion = canCreateThread && !!threadForm.image && !submitting;
 
   const discussionCountLabel = useMemo(
     () => `${discussions.length} discussion${discussions.length === 1 ? '' : 's'}`,
@@ -180,6 +193,19 @@ export default function DiscussionsPage() {
     fetchDiscussions();
   }, []);
 
+  useEffect(() => {
+    if (!previewImageUrl) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setPreviewImageUrl('');
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [previewImageUrl]);
+
   const buildFormData = ({ title, content, image, audio }) => {
     const formData = new FormData();
     if (title !== undefined) formData.append('title', title);
@@ -205,9 +231,31 @@ export default function DiscussionsPage() {
       return;
     }
 
+    const cleanTitle = threadForm.title.trim();
+    const cleanContent = threadForm.content.trim();
+
+    if (!cleanTitle) {
+      toast.error('Title cannot be empty');
+      return;
+    }
+
+    if (!cleanContent) {
+      toast.error('Message cannot be empty');
+      return;
+    }
+
+    if (!threadForm.image) {
+      toast.error('Please upload a photo before posting');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const formData = buildFormData(threadForm);
+      const formData = buildFormData({
+        ...threadForm,
+        title: cleanTitle,
+        content: cleanContent,
+      });
       const res = await axios.post('/api/discussions', formData);
       setDiscussions((prev) => [res.data.discussion, ...prev]);
       resetThreadForm();
@@ -235,9 +283,24 @@ export default function DiscussionsPage() {
 
   const handleReply = async (discussionId) => {
     const current = replyForms[discussionId] || { content: '', image: null, audio: null };
+    const cleanContent = current.content.trim();
+
+    if (!canReply) {
+      toast.error('Only students and admins can reply to discussions');
+      return;
+    }
+
+    if (!cleanContent && !current.image && !current.audio) {
+      toast.error('Reply must include text, an image, or a voice note');
+      return;
+    }
+
     setReplyingId(discussionId);
     try {
-      const formData = buildFormData(current);
+      const formData = buildFormData({
+        ...current,
+        content: cleanContent,
+      });
       const res = await axios.post(`/api/discussions/${discussionId}/replies`, formData);
       setDiscussions((prev) =>
         prev.map((discussion) =>
@@ -362,27 +425,45 @@ export default function DiscussionsPage() {
                 ) : (
                   <form className="space-y-4" onSubmit={handleCreateDiscussion}>
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
-                        Title
-                      </label>
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
+                          Title
+                        </label>
+                        <span className="text-xs font-medium text-violet-500">
+                          {threadForm.title.length}/{DISCUSSION_TITLE_MAX_LENGTH}
+                        </span>
+                      </div>
                       <input
                         className="w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
                         placeholder="Example: Can someone explain this integration step?"
                         value={threadForm.title}
+                        maxLength={DISCUSSION_TITLE_MAX_LENGTH}
                         onChange={(e) => setThreadForm((prev) => ({ ...prev, title: e.target.value }))}
                       />
+                      <p className="text-xs text-violet-500">
+                        Title is required. Maximum {DISCUSSION_TITLE_MAX_LENGTH} characters.
+                      </p>
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
-                        Message
-                      </label>
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
+                          Message
+                        </label>
+                        <span className="text-xs font-medium text-violet-500">
+                          {threadForm.content.length}/{DISCUSSION_MESSAGE_MAX_LENGTH}
+                        </span>
+                      </div>
                       <textarea
                         className="min-h-[150px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
                         placeholder="Add context, what you tried, or what part is confusing."
                         value={threadForm.content}
+                        maxLength={DISCUSSION_MESSAGE_MAX_LENGTH}
                         onChange={(e) => setThreadForm((prev) => ({ ...prev, content: e.target.value }))}
                       />
+                      <p className="text-xs text-violet-500">
+                        Message is required. Maximum {DISCUSSION_MESSAGE_MAX_LENGTH} characters.
+                      </p>
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -421,10 +502,20 @@ export default function DiscussionsPage() {
                       </div>
                     )}
 
+                    {!threadForm.image && (
+                      <p className="text-xs font-medium text-rose-500">
+                        Uploading a photo is compulsory before posting.
+                      </p>
+                    )}
+
                     <button
                       type="submit"
-                      disabled={submitting}
-                      className="relative inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-4 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/40 disabled:opacity-60 overflow-hidden animate-gradient"
+                      disabled={!canSubmitDiscussion}
+                      className={`relative inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-4 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 overflow-hidden animate-gradient ${
+                        canSubmitDiscussion
+                          ? 'transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/40'
+                          : 'cursor-not-allowed blur-[1.5px] opacity-60'
+                      }`}
                     >
                       <div className="absolute inset-0 animate-shimmer" />
                       <Send size={16} className="relative z-10" />
@@ -437,7 +528,16 @@ export default function DiscussionsPage() {
 
             {/* Main Content - Discussions List */}
             <section className="space-y-5">
-              {loading ? (
+              {!canAccessDiscussions ? (
+                <div className="rounded-[2rem] border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-8 text-center shadow-xl shadow-amber-500/10">
+                  <h3 className="font-display text-2xl font-bold text-amber-800">
+                    Discussion access is limited
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-amber-700">
+                    Only student and admin accounts can open the discussion page and post replies.
+                  </p>
+                </div>
+              ) : loading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <div key={index} className="animate-pulse rounded-[2rem] border border-violet-200 bg-white/80 backdrop-blur-sm p-6 shadow-lg">
                     <div className="mb-4 h-6 w-2/3 rounded-lg bg-gradient-to-r from-violet-100 to-fuchsia-100" />
@@ -515,7 +615,11 @@ export default function DiscussionsPage() {
                             </p>
                           )}
 
-                          <MediaPreview imageUrl={discussion.imageUrl} audioUrl={discussion.audioUrl} />
+                          <MediaPreview
+                            imageUrl={discussion.imageUrl}
+                            audioUrl={discussion.audioUrl}
+                            onImageClick={setPreviewImageUrl}
+                          />
                         </div>
                       </div>
 
@@ -525,13 +629,15 @@ export default function DiscussionsPage() {
                           <h3 className="font-display text-lg font-bold bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
                             Replies
                           </h3>
-                          <button
-                            type="button"
-                            onClick={() => setOpenReplyId((prev) => (prev === discussion._id ? '' : discussion._id))}
-                            className="rounded-xl border-2 border-fuchsia-200 bg-white px-4 py-2 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:shadow-md"
-                          >
-                            {openReplyId === discussion._id ? 'Close Reply' : 'Reply'}
-                          </button>
+                          {canReply && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenReplyId((prev) => (prev === discussion._id ? '' : discussion._id))}
+                              className="rounded-xl border-2 border-fuchsia-200 bg-white px-4 py-2 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:shadow-md"
+                            >
+                              {openReplyId === discussion._id ? 'Close Reply' : 'Reply'}
+                            </button>
+                          )}
                         </div>
 
                         <div className="space-y-3">
@@ -566,21 +672,30 @@ export default function DiscussionsPage() {
                                   </p>
                                 )}
 
-                                <MediaPreview imageUrl={reply.imageUrl} audioUrl={reply.audioUrl} />
+                                <MediaPreview
+                                  imageUrl={reply.imageUrl}
+                                  audioUrl={reply.audioUrl}
+                                  onImageClick={setPreviewImageUrl}
+                                />
                               </div>
                             ))
                           )}
                         </div>
 
                         {/* Reply Form */}
-                        {openReplyId === discussion._id && (
+                        {canReply && openReplyId === discussion._id && (
                           <div className="mt-4 space-y-4 rounded-[1.5rem] border-2 border-fuchsia-200 bg-white p-4 shadow-lg">
                             <textarea
                               className="min-h-[120px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
                               placeholder="Write a helpful reply, attach a corrected photo, or send a voice explanation."
                               value={replyForm.content}
+                              maxLength={DISCUSSION_MESSAGE_MAX_LENGTH}
                               onChange={(e) => setReplyField(discussion._id, 'content', e.target.value)}
                             />
+                            <div className="flex items-center justify-between gap-3 text-xs text-violet-500">
+                              <span>Text is optional if you attach a photo or voice note.</span>
+                              <span>{replyForm.content.length}/{DISCUSSION_MESSAGE_MAX_LENGTH}</span>
+                            </div>
 
                             <div className="grid gap-3 sm:grid-cols-2">
                               <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50 px-4 py-3 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-100 hover:shadow-md">
@@ -640,6 +755,29 @@ export default function DiscussionsPage() {
           </div>
         </div>
       </div>
+
+      {previewImageUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewImageUrl('')}
+        >
+          <div className="relative max-h-full max-w-6xl">
+            <button
+              type="button"
+              onClick={() => setPreviewImageUrl('')}
+              className="absolute right-3 top-3 z-10 rounded-full bg-black/60 px-3 py-2 text-sm font-semibold text-white transition hover:bg-black/80"
+            >
+              Close
+            </button>
+            <img
+              src={previewImageUrl}
+              alt="Full size discussion attachment"
+              className="max-h-[90vh] max-w-full rounded-3xl object-contain shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
     </>
   );
 }

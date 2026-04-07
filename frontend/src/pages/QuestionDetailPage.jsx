@@ -398,13 +398,15 @@ export default function QuestionDetailPage() {
   const isMultipleChoiceQuestion =
     question.questionType === 'multiple_choice_question';
   const isQuestionOwner = user?._id === question.author?._id;
+  const isAdmin = user?.role === 'admin';
+  const canAdminAnswerReported = isAdmin && question.status === 'reported';
 
   const canAnswer =
     isEssay &&
     user &&
     !question.isClosed &&
-    question.status === 'active' &&
-    (question.answers?.length || 0) < 10;
+    (question.status === 'active' || canAdminAnswerReported) &&
+    (question.answers?.length || 0) < 5;
 
   const questionLikedByUser =
     user &&
@@ -845,7 +847,7 @@ export default function QuestionDetailPage() {
       <div className="bg-white/80 backdrop-blur-sm border border-slate-200/60 rounded-3xl p-6 sm:p-8 shadow-xl shadow-fuchsia-500/5 space-y-4 mt-8">
         <h3 className="font-display font-black text-slate-800 text-lg flex items-center gap-2">
            <MessageSquare size={20} className="text-fuchsia-500" />
-           Your Answer
+           {isAdmin ? 'Admin Answer' : 'Your Answer'}
         </h3>
 
         <textarea
@@ -859,6 +861,11 @@ export default function QuestionDetailPage() {
           <p className={`text-xs font-bold ${answerContent.trim().length < 50 ? 'text-rose-500' : 'text-emerald-500'}`}>
             {answerContent.trim().length} / 50 min characters
           </p>
+          {canAdminAnswerReported && (
+            <p className="text-xs font-bold text-amber-600">
+              Admin reply on a reported question
+            </p>
+          )}
         </div>
 
         <button
@@ -873,10 +880,10 @@ export default function QuestionDetailPage() {
       <div className="bg-slate-50 border-2 border-slate-200 rounded-3xl p-6 text-center text-slate-500 font-bold">
         {question.isClosed
           ? 'This question is closed. You cannot add an answer.'
-          : question.status !== 'active'
+          : question.status !== 'active' && !(isAdmin && question.status === 'reported')
           ? `This question is ${question.status}. You cannot add an answer.`
-          : (question.answers?.length || 0) >= 10
-          ? 'This question already has the maximum of 10 answers.'
+          : (question.answers?.length || 0) >= 5
+          ? 'This question already has the maximum of 5 answers.'
           : 'You cannot answer this question.'}
       </div>
     ) : isEssay ? (

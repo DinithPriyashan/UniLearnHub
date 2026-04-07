@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import {
@@ -1164,9 +1165,16 @@ export default function AdminPage() {
                                     <MessageSquare size={18} className="text-rose-500" />
                                   </div>
                                   <div>
-                                    <h3 className="font-bold text-green-900">{q.title || 'Untitled question'}</h3>
-                                    <div className="flex flex-wrap items-center gap-2 mt-1">
-                                      <span className="text-xs text-green-500">by {q.author?.name || 'Unknown'}</span>
+                                    <Link
+                                      to={`/questions/${q._id}`}
+                                      className="group inline-flex items-center gap-2 font-display font-bold text-green-900 leading-snug transition-colors hover:text-rose-600"
+                                    >
+                                      <span>{q.title || 'Untitled question'}</span>
+                                      <Eye size={15} className="opacity-60 transition group-hover:opacity-100" />
+                                    </Link>
+                                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                                      <span className="text-xs text-green-500">by {q.author?.name || 'Unknown user'}</span>
+                                      <span className="w-1 h-1 rounded-full bg-green-300" />
                                       <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
                                         <AlertTriangle size={9}/> {q.reports?.length || 0} reports
                                       </span>
@@ -1183,9 +1191,17 @@ export default function AdminPage() {
                                 </div>
                               </div>
                               <div className="flex gap-2 shrink-0">
-                                <button onClick={() => moderateQuestion(q._id, 'active')}
-                                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-semibold hover:shadow-md transition-all">
-                                  <CheckCircle size={13}/> Keep
+                                <Link
+                                  to={`/questions/${q._id}`}
+                                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 hover:-translate-y-0.5 transition-all duration-300"
+                                >
+                                  <Eye size={14} /> View
+                                </Link>
+                                <button
+                                  onClick={() => moderateQuestion(q._id, 'active')}
+                                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+                                >
+                                  <CheckCircle size={14} /> Keep
                                 </button>
                                 <button onClick={() => moderateQuestion(q._id, 'deleted')}
                                   className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50 transition-all">

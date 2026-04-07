@@ -3,7 +3,9 @@ const Discussion = require('../models/Discussion');
 const User = require('../models/User');
 const { createNotification } = require('./notificationController');
 
-const isStudentOrAdmin = (user) => ['student', 'admin'].includes(user?.role);
+const canAccessDiscussions = (user) => ['student', 'admin'].includes(user?.role);
+const TITLE_MAX_LENGTH = 120;
+const MESSAGE_MAX_LENGTH = 1000;
 
 const fileUrlFromUpload = (file) => (file ? `/uploads/discussions/${file.filename}` : '');
 
@@ -17,6 +19,13 @@ const ensureContentOrAttachment = (content, imageUrl, audioUrl, fieldName) => {
 
 exports.getDiscussions = async (req, res) => {
   try {
+    if (!canAccessDiscussions(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only logged-in students and admins can access discussions',
+      });
+    }
+
     const discussions = await Discussion.find()
       .populate('author', 'name role faculty year points')
       .populate('replies.author', 'name role faculty year points')
@@ -30,7 +39,7 @@ exports.getDiscussions = async (req, res) => {
 
 exports.createDiscussion = async (req, res) => {
   try {
-    if (!isStudentOrAdmin(req.user)) {
+    if (!canAccessDiscussions(req.user)) {
       return res.status(403).json({ success: false, message: 'Only logged-in students and admins can access discussions' });
     }
 
@@ -44,17 +53,24 @@ exports.createDiscussion = async (req, res) => {
     const cleanTitle = String(title || '').trim();
     const cleanContent = String(content || '').trim();
 
-    if (cleanTitle.length < 5) {
-      return res.status(400).json({ success: false, message: 'Title must be at least 5 characters' });
+    if (!cleanTitle) {
+      return res.status(400).json({ success: false, message: 'Title cannot be empty' });
     }
 
-    if (cleanTitle.length > 140) {
-      return res.status(400).json({ success: false, message: 'Title must be 140 characters or less' });
+    if (cleanTitle.length > TITLE_MAX_LENGTH) {
+      return res.status(400).json({ success: false, message: `Title must be ${TITLE_MAX_LENGTH} characters or less` });
     }
 
-    const contentError = ensureContentOrAttachment(cleanContent, imageUrl, audioUrl, 'Discussion');
-    if (contentError) {
-      return res.status(400).json({ success: false, message: contentError });
+    if (!cleanContent) {
+      return res.status(400).json({ success: false, message: 'Message cannot be empty' });
+    }
+
+    if (cleanContent.length > MESSAGE_MAX_LENGTH) {
+      return res.status(400).json({ success: false, message: `Message must be ${MESSAGE_MAX_LENGTH} characters or less` });
+    }
+
+    if (!imageUrl) {
+      return res.status(400).json({ success: false, message: 'Photo is required to post a discussion' });
     }
 
     const discussion = await Discussion.create({
@@ -91,7 +107,7 @@ exports.createDiscussion = async (req, res) => {
 
 exports.replyToDiscussion = async (req, res) => {
   try {
-    if (!isStudentOrAdmin(req.user)) {
+    if (!canAccessDiscussions(req.user)) {
       return res.status(403).json({ success: false, message: 'Only logged-in students and admins can reply here' });
     }
 
@@ -108,6 +124,10 @@ exports.replyToDiscussion = async (req, res) => {
     const imageUrl = fileUrlFromUpload(req.files?.image?.[0]);
     const audioUrl = fileUrlFromUpload(req.files?.audio?.[0]);
     const cleanContent = String(content || '').trim();
+
+    if (cleanContent.length > MESSAGE_MAX_LENGTH) {
+      return res.status(400).json({ success: false, message: `Reply message must be ${MESSAGE_MAX_LENGTH} characters or less` });
+    }
 
     const contentError = ensureContentOrAttachment(cleanContent, imageUrl, audioUrl, 'Reply');
     if (contentError) {
