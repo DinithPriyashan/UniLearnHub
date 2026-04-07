@@ -163,7 +163,9 @@ export default function DiscussionsPage() {
 
   const [replyForms, setReplyForms] = useState({});
 
+  const canAccessDiscussions = ['student', 'admin'].includes(user?.role);
   const canCreateThread = user?.role === 'student';
+  const canReply = canAccessDiscussions;
   const canSubmitDiscussion = canCreateThread && !!threadForm.image && !submitting;
 
   const discussionCountLabel = useMemo(
@@ -283,8 +285,13 @@ export default function DiscussionsPage() {
     const current = replyForms[discussionId] || { content: '', image: null, audio: null };
     const cleanContent = current.content.trim();
 
-    if (!cleanContent) {
-      toast.error('Reply message cannot be empty');
+    if (!canReply) {
+      toast.error('Only students and admins can reply to discussions');
+      return;
+    }
+
+    if (!cleanContent && !current.image && !current.audio) {
+      toast.error('Reply must include text, an image, or a voice note');
       return;
     }
 
@@ -521,7 +528,16 @@ export default function DiscussionsPage() {
 
             {/* Main Content - Discussions List */}
             <section className="space-y-5">
-              {loading ? (
+              {!canAccessDiscussions ? (
+                <div className="rounded-[2rem] border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-8 text-center shadow-xl shadow-amber-500/10">
+                  <h3 className="font-display text-2xl font-bold text-amber-800">
+                    Discussion access is limited
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-amber-700">
+                    Only student and admin accounts can open the discussion page and post replies.
+                  </p>
+                </div>
+              ) : loading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <div key={index} className="animate-pulse rounded-[2rem] border border-violet-200 bg-white/80 backdrop-blur-sm p-6 shadow-lg">
                     <div className="mb-4 h-6 w-2/3 rounded-lg bg-gradient-to-r from-violet-100 to-fuchsia-100" />
@@ -613,13 +629,15 @@ export default function DiscussionsPage() {
                           <h3 className="font-display text-lg font-bold bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
                             Replies
                           </h3>
-                          <button
-                            type="button"
-                            onClick={() => setOpenReplyId((prev) => (prev === discussion._id ? '' : discussion._id))}
-                            className="rounded-xl border-2 border-fuchsia-200 bg-white px-4 py-2 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:shadow-md"
-                          >
-                            {openReplyId === discussion._id ? 'Close Reply' : 'Reply'}
-                          </button>
+                          {canReply && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenReplyId((prev) => (prev === discussion._id ? '' : discussion._id))}
+                              className="rounded-xl border-2 border-fuchsia-200 bg-white px-4 py-2 text-sm font-semibold text-fuchsia-700 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:shadow-md"
+                            >
+                              {openReplyId === discussion._id ? 'Close Reply' : 'Reply'}
+                            </button>
+                          )}
                         </div>
 
                         <div className="space-y-3">
@@ -665,7 +683,7 @@ export default function DiscussionsPage() {
                         </div>
 
                         {/* Reply Form */}
-                        {openReplyId === discussion._id && (
+                        {canReply && openReplyId === discussion._id && (
                           <div className="mt-4 space-y-4 rounded-[1.5rem] border-2 border-fuchsia-200 bg-white p-4 shadow-lg">
                             <textarea
                               className="min-h-[120px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
@@ -675,7 +693,7 @@ export default function DiscussionsPage() {
                               onChange={(e) => setReplyField(discussion._id, 'content', e.target.value)}
                             />
                             <div className="flex items-center justify-between gap-3 text-xs text-violet-500">
-                              <span>Reply message is required.</span>
+                              <span>Text is optional if you attach a photo or voice note.</span>
                               <span>{replyForm.content.length}/{DISCUSSION_MESSAGE_MAX_LENGTH}</span>
                             </div>
 

@@ -3,7 +3,7 @@ const Discussion = require('../models/Discussion');
 const User = require('../models/User');
 const { createNotification } = require('./notificationController');
 
-const isStudentOrAdmin = (user) => ['student', 'admin'].includes(user?.role);
+const canAccessDiscussions = (user) => ['student', 'admin'].includes(user?.role);
 const TITLE_MAX_LENGTH = 120;
 const MESSAGE_MAX_LENGTH = 1000;
 
@@ -19,6 +19,13 @@ const ensureContentOrAttachment = (content, imageUrl, audioUrl, fieldName) => {
 
 exports.getDiscussions = async (req, res) => {
   try {
+    if (!canAccessDiscussions(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only logged-in students and admins can access discussions',
+      });
+    }
+
     const discussions = await Discussion.find()
       .populate('author', 'name role faculty year points')
       .populate('replies.author', 'name role faculty year points')
@@ -32,7 +39,7 @@ exports.getDiscussions = async (req, res) => {
 
 exports.createDiscussion = async (req, res) => {
   try {
-    if (!isStudentOrAdmin(req.user)) {
+    if (!canAccessDiscussions(req.user)) {
       return res.status(403).json({ success: false, message: 'Only logged-in students and admins can access discussions' });
     }
 
@@ -100,7 +107,7 @@ exports.createDiscussion = async (req, res) => {
 
 exports.replyToDiscussion = async (req, res) => {
   try {
-    if (!isStudentOrAdmin(req.user)) {
+    if (!canAccessDiscussions(req.user)) {
       return res.status(403).json({ success: false, message: 'Only logged-in students and admins can reply here' });
     }
 
@@ -117,10 +124,6 @@ exports.replyToDiscussion = async (req, res) => {
     const imageUrl = fileUrlFromUpload(req.files?.image?.[0]);
     const audioUrl = fileUrlFromUpload(req.files?.audio?.[0]);
     const cleanContent = String(content || '').trim();
-
-    if (!cleanContent) {
-      return res.status(400).json({ success: false, message: 'Reply message cannot be empty' });
-    }
 
     if (cleanContent.length > MESSAGE_MAX_LENGTH) {
       return res.status(400).json({ success: false, message: `Reply message must be ${MESSAGE_MAX_LENGTH} characters or less` });
