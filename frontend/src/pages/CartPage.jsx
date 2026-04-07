@@ -7,7 +7,7 @@ import {
   ShoppingCart, Trash2, CreditCard, CheckCircle, Lock,
   Sparkles, ArrowRight, ShieldCheck, Package, FileText,
   ArrowLeft, Star, Loader, Tag, Receipt, Wallet,
-  AlertTriangle, GraduationCap, X, Gift
+  AlertTriangle, GraduationCap, X, Gift, AlertCircle
 } from 'lucide-react';
 
 // ─── FadeIn ───────────────────────────────────────────────────────────────────
@@ -149,14 +149,78 @@ export default function CartPage() {
   const navigate = useNavigate();
   const [paying, setPaying] = useState(false);
   const [success, setSuccess] = useState(null);
+  const [expiryError, setExpiryError] = useState('');
   const [payForm, setPayForm] = useState({
     cardNumber: '', cardName: '', expiry: '', cvv: '', method: 'card'
   });
 
   const total = cart.reduce((s, r) => s + (r.price || 0), 0);
 
+  // ─── Expiry Date Validation ─────────────────────────────────────────────────
+  const validateExpiry = (expiry) => {
+    // Check if expiry has full format MM/YY
+    if (!expiry || expiry.length < 5) {
+      return '';
+    }
+
+    const [monthStr, yearStr] = expiry.split('/');
+    const month = parseInt(monthStr, 10);
+    const year = parseInt(yearStr, 10);
+
+    // Validate month range (1-12)
+    if (month < 1 || month > 12) {
+      return 'Invalid month (01-12)';
+    }
+
+    // Get current date
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1; // getMonth() returns 0-11
+    const currentYear = now.getFullYear() % 100; // Get last 2 digits (e.g., 2024 -> 24)
+
+    // Check if the card is expired
+    if (year < currentYear) {
+      return 'Card has expired';
+    }
+
+    if (year === currentYear && month < currentMonth) {
+      return 'Card has expired';
+    }
+
+    return '';
+  };
+
+  // ─── Handle Expiry Change ───────────────────────────────────────────────────
+  const handleExpiryChange = (e) => {
+    const formatted = formatExpiry(e.target.value);
+    setPayForm({ ...payForm, expiry: formatted });
+
+    // Only validate when we have complete expiry (MM/YY)
+    if (formatted.length === 5) {
+      const error = validateExpiry(formatted);
+      setExpiryError(error);
+    } else {
+      setExpiryError('');
+    }
+  };
+
   const handleCheckout = async (e) => {
     e.preventDefault();
+
+    // Validate expiry date before submission
+    const expiryValidationError = validateExpiry(payForm.expiry);
+    if (expiryValidationError) {
+      setExpiryError(expiryValidationError);
+      toast.error('Please enter a valid expiry date');
+      return;
+    }
+
+    // Validate expiry format
+    if (payForm.expiry.length !== 5) {
+      setExpiryError('Please enter expiry date (MM/YY)');
+      toast.error('Please enter a valid expiry date');
+      return;
+    }
+
     setPaying(true);
     try {
       const res = await axios.post('/api/cart/checkout', {
@@ -184,7 +248,17 @@ export default function CartPage() {
 
   const formatExpiry = (v) => {
     const clean = v.replace(/\D/g, '');
-    if (clean.length >= 2) return clean.slice(0, 2) + '/' + clean.slice(2, 4);
+    if (clean.length >= 2) {
+      // Validate month doesn't exceed 12
+      let month = clean.slice(0, 2);
+      if (parseInt(month, 10) > 12) {
+        month = '12';
+      }
+      if (parseInt(month, 10) === 0 && month.length === 2) {
+        month = '01';
+      }
+      return month + '/' + clean.slice(2, 4);
+    }
     return clean;
   };
 
@@ -354,6 +428,12 @@ export default function CartPage() {
           to   { opacity: 1; transform: translateY(0); }
         }
         .animate-slide-down { animation: slideDown 0.3s ease-out; }
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-4px); }
+          75% { transform: translateX(4px); }
+        }
+        .animate-shake { animation: shake 0.3s ease-in-out; }
       `}</style>
 
       <div className="min-h-screen">
@@ -588,21 +668,37 @@ export default function CartPage() {
                         <label className="block text-green-800 text-xs font-semibold mb-2">
                           Expiry Date
                         </label>
-                        <input
-                          className="w-full py-3 px-4 text-sm rounded-xl border-2
-                            border-green-200 bg-green-50/30 text-green-800
-                            placeholder-green-400 font-mono focus:border-teal-400
-                            focus:bg-white focus:outline-none focus:ring-4
-                            focus:ring-teal-500/10 transition-all duration-200"
-                          placeholder="MM/YY"
-                          required
-                          maxLength={5}
-                          value={payForm.expiry}
-                          onChange={e => setPayForm({
-                            ...payForm,
-                            expiry: formatExpiry(e.target.value)
-                          })}
-                        />
+                        <div className="relative">
+                          <input
+                            className={`w-full py-3 px-4 text-sm rounded-xl border-2
+                              ${expiryError 
+                                ? 'border-rose-300 bg-rose-50/30 focus:border-rose-400 focus:ring-rose-500/10' 
+                                : 'border-green-200 bg-green-50/30 focus:border-teal-400 focus:ring-teal-500/10'
+                              }
+                              text-green-800 placeholder-green-400 font-mono
+                              focus:bg-white focus:outline-none focus:ring-4
+                              transition-all duration-200
+                              ${expiryError ? 'animate-shake' : ''}`}
+                            placeholder="MM/YY"
+                            required
+                            maxLength={5}
+                            value={payForm.expiry}
+                            onChange={handleExpiryChange}
+                          />
+                          {expiryError && (
+                            <AlertCircle 
+                              size={14} 
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-rose-500" 
+                            />
+                          )}
+                        </div>
+                        {/* Error message */}
+                        {expiryError && (
+                          <div className="flex items-center gap-1.5 mt-1.5 text-rose-600">
+                            <AlertTriangle size={11} />
+                            <span className="text-[11px] font-medium">{expiryError}</span>
+                          </div>
+                        )}
                       </div>
                       <div>
                         <label className="flex items-center gap-1 text-green-800 text-xs
@@ -663,17 +759,17 @@ export default function CartPage() {
                     {/* Submit button */}
                     <button
                       type="submit"
-                      disabled={paying}
+                      disabled={paying || !!expiryError}
                       className={`group relative w-full py-4 rounded-xl text-base
                         font-bold flex items-center justify-center gap-3
                         transition-all duration-300 overflow-hidden ${
-                          paying
+                          paying || expiryError
                             ? 'bg-green-200 text-green-500 cursor-not-allowed'
                             : 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-lg shadow-teal-500/25 hover:shadow-xl hover:shadow-teal-500/30 hover:-translate-y-0.5'
                         }`}
                     >
                       {/* Shimmer */}
-                      {!paying && (
+                      {!paying && !expiryError && (
                         <div className="absolute inset-0"
                           style={{
                             background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)',
