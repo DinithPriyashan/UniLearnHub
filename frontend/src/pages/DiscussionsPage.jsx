@@ -16,6 +16,9 @@ import {
   Volume2,
   PlusCircle,
   RefreshCw,
+  Pencil,
+  Trash2,
+  X,
 } from 'lucide-react';
 
 const DISCUSSION_TITLE_MAX_LENGTH = 120;
@@ -153,6 +156,10 @@ export default function DiscussionsPage() {
   const [replyingId, setReplyingId] = useState('');
   const [openReplyId, setOpenReplyId] = useState('');
   const [previewImageUrl, setPreviewImageUrl] = useState('');
+  const [editingDiscussionId, setEditingDiscussionId] = useState('');
+  const [savingDiscussionId, setSavingDiscussionId] = useState('');
+  const [deletingDiscussionId, setDeletingDiscussionId] = useState('');
+  const [deletingReplyId, setDeletingReplyId] = useState('');
 
   const [threadForm, setThreadForm] = useState({
     title: '',
@@ -160,6 +167,7 @@ export default function DiscussionsPage() {
     image: null,
     audio: null,
   });
+  const [editForm, setEditForm] = useState({ title: '', content: '' });
 
   const [replyForms, setReplyForms] = useState({});
 
@@ -318,6 +326,95 @@ export default function DiscussionsPage() {
       toast.error(error?.response?.data?.message || 'Failed to send reply');
     } finally {
       setReplyingId('');
+    }
+  };
+
+  const startEditingDiscussion = (discussion) => {
+    setEditingDiscussionId(discussion._id);
+    setEditForm({
+      title: discussion.title || '',
+      content: discussion.content || '',
+    });
+  };
+
+  const cancelEditingDiscussion = () => {
+    setEditingDiscussionId('');
+    setEditForm({ title: '', content: '' });
+  };
+
+  const handleUpdateDiscussion = async (discussionId) => {
+    const cleanTitle = editForm.title.trim();
+    const cleanContent = editForm.content.trim();
+
+    if (!cleanTitle) {
+      toast.error('Title cannot be empty');
+      return;
+    }
+
+    if (!cleanContent) {
+      toast.error('Message cannot be empty');
+      return;
+    }
+
+    setSavingDiscussionId(discussionId);
+    try {
+      const res = await axios.put(`/api/discussions/${discussionId}`, {
+        title: cleanTitle,
+        content: cleanContent,
+      });
+      setDiscussions((prev) =>
+        prev.map((discussion) =>
+          discussion._id === discussionId ? res.data.discussion : discussion
+        )
+      );
+      cancelEditingDiscussion();
+      toast.success(res.data.message || 'Discussion updated');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to update discussion');
+    } finally {
+      setSavingDiscussionId('');
+    }
+  };
+
+  const handleDeleteDiscussion = async (discussionId) => {
+    const confirmed = window.confirm('Delete this discussion post? This cannot be undone.');
+    if (!confirmed) return;
+
+    setDeletingDiscussionId(discussionId);
+    try {
+      const res = await axios.delete(`/api/discussions/${discussionId}`);
+      setDiscussions((prev) => prev.filter((discussion) => discussion._id !== discussionId));
+      if (editingDiscussionId === discussionId) {
+        cancelEditingDiscussion();
+      }
+      toast.success(res.data.message || 'Discussion deleted');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to delete discussion');
+    } finally {
+      setDeletingDiscussionId('');
+    }
+  };
+
+  const handleDeleteReply = async (discussionId, replyId) => {
+    const confirmed = window.confirm('Delete this reply? This cannot be undone.');
+    if (!confirmed) return;
+
+    setDeletingReplyId(replyId);
+    try {
+      const res = await axios.delete(`/api/discussions/${discussionId}/replies/${replyId}`);
+      setDiscussions((prev) =>
+        prev.map((discussion) =>
+          discussion._id === discussionId ? res.data.discussion : discussion
+        )
+      );
+      toast.success(res.data.message || 'Reply deleted');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to delete reply');
+    } finally {
+      setDeletingReplyId('');
     }
   };
 
@@ -561,6 +658,8 @@ export default function DiscussionsPage() {
               ) : (
                 discussions.map((discussion) => {
                   const replyForm = replyForms[discussion._id] || { content: '', image: null, audio: null };
+                  const isDiscussionOwner = user?._id === discussion.author?._id;
+                  const isEditing = editingDiscussionId === discussion._id;
 
                   return (
                     <article
@@ -581,17 +680,51 @@ export default function DiscussionsPage() {
                             </div>
 
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
-                                  {discussion.title}
-                                </h2>
-                                <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${
-                                  discussion.author?.role === 'admin'
-                                    ? 'bg-amber-100 text-amber-700'
-                                    : 'bg-violet-100 text-violet-600'
-                                }`}>
-                                  {discussion.author?.role || 'student'}
-                                </span>
+                              <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h2 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                                    {discussion.title}
+                                  </h2>
+                                  <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${
+                                    discussion.author?.role === 'admin'
+                                      ? 'bg-amber-100 text-amber-700'
+                                      : 'bg-violet-100 text-violet-600'
+                                  }`}>
+                                    {discussion.author?.role || 'student'}
+                                  </span>
+                                </div>
+                                {isDiscussionOwner && (
+                                  <div className="flex items-center gap-2">
+                                    {isEditing ? (
+                                      <button
+                                        type="button"
+                                        onClick={cancelEditingDiscussion}
+                                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                                      >
+                                        <X size={13} />
+                                        Cancel
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => startEditingDiscussion(discussion)}
+                                        className="inline-flex items-center gap-1 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 transition hover:bg-violet-100"
+                                      >
+                                        <Pencil size={13} />
+                                        Edit
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteDiscussion(discussion._id)}
+                                      disabled={deletingDiscussionId === discussion._id}
+                                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 disabled:opacity-60"
+                                    >
+                                      <Trash2 size={13} />
+                                      {deletingDiscussionId === discussion._id ? 'Deleting...' : 'Delete'}
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-violet-500">
                                 <span className="font-semibold text-violet-700">
@@ -609,11 +742,37 @@ export default function DiscussionsPage() {
                             </div>
                           </div>
 
-                          {discussion.content && (
+                          {isEditing ? (
+                            <div className="space-y-4 rounded-[1.5rem] border-2 border-violet-200 bg-violet-50/40 p-4">
+                              <input
+                                className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:ring-4 focus:ring-fuchsia-100"
+                                value={editForm.title}
+                                maxLength={DISCUSSION_TITLE_MAX_LENGTH}
+                                onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
+                              />
+                              <textarea
+                                className="min-h-[150px] w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:ring-4 focus:ring-fuchsia-100"
+                                value={editForm.content}
+                                maxLength={DISCUSSION_MESSAGE_MAX_LENGTH}
+                                onChange={(e) => setEditForm((prev) => ({ ...prev, content: e.target.value }))}
+                              />
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateDiscussion(discussion._id)}
+                                  disabled={savingDiscussionId === discussion._id}
+                                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-3 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/40 disabled:opacity-60"
+                                >
+                                  <Send size={14} />
+                                  {savingDiscussionId === discussion._id ? 'Saving...' : 'Save Changes'}
+                                </button>
+                              </div>
+                            </div>
+                          ) : discussion.content ? (
                             <p className="whitespace-pre-wrap text-[15px] leading-7 text-violet-700">
                               {discussion.content}
                             </p>
-                          )}
+                          ) : null}
 
                           <MediaPreview
                             imageUrl={discussion.imageUrl}
@@ -646,24 +805,39 @@ export default function DiscussionsPage() {
                               No replies yet. Be the first to help.
                             </div>
                           ) : (
-                            discussion.replies.map((reply) => (
+                            discussion.replies.map((reply) => {
+                              const isReplyOwner = user?._id === reply.author?._id;
+                              return (
                               <div key={reply._id} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-md hover:shadow-lg transition-shadow">
-                                <div className="mb-3 flex items-center gap-3">
-                                  <div
-                                    className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md ${
-                                      reply.author?.role === 'admin'
-                                        ? 'bg-gradient-to-br from-amber-400 to-orange-500'
-                                        : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'
-                                    }`}
-                                  >
-                                    {reply.author?.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
-                                  </div>
-                                  <div>
-                                    <div className="text-sm font-semibold text-violet-800">
-                                      {reply.author?.name || 'Anonymous'}
+                                <div className="mb-3 flex items-start justify-between gap-3">
+                                  <div className="flex items-center gap-3">
+                                    <div
+                                      className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md ${
+                                        reply.author?.role === 'admin'
+                                          ? 'bg-gradient-to-br from-amber-400 to-orange-500'
+                                          : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'
+                                      }`}
+                                    >
+                                      {reply.author?.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
                                     </div>
-                                    <div className="text-xs text-violet-500">{formatDate(reply.createdAt)}</div>
+                                    <div>
+                                      <div className="text-sm font-semibold text-violet-800">
+                                        {reply.author?.name || 'Anonymous'}
+                                      </div>
+                                      <div className="text-xs text-violet-500">{formatDate(reply.createdAt)}</div>
+                                    </div>
                                   </div>
+                                  {isReplyOwner && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteReply(discussion._id, reply._id)}
+                                      disabled={deletingReplyId === reply._id}
+                                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 disabled:opacity-60"
+                                    >
+                                      <Trash2 size={13} />
+                                      {deletingReplyId === reply._id ? 'Deleting...' : 'Delete'}
+                                    </button>
+                                  )}
                                 </div>
 
                                 {reply.content && (
@@ -678,7 +852,8 @@ export default function DiscussionsPage() {
                                   onImageClick={setPreviewImageUrl}
                                 />
                               </div>
-                            ))
+                            );
+                            })
                           )}
                         </div>
 

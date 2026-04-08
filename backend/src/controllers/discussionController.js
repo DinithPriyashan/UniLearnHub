@@ -177,3 +177,132 @@ exports.replyToDiscussion = async (req, res) => {
     res.status(500).json({ success: false, message: err.message || 'Failed to add reply' });
   }
 };
+
+exports.updateDiscussion = async (req, res) => {
+  try {
+    if (!canAccessDiscussions(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only logged-in students and admins can access discussions' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid discussion ID' });
+    }
+
+    const discussion = await Discussion.findById(req.params.id);
+    if (!discussion) {
+      return res.status(404).json({ success: false, message: 'Discussion not found' });
+    }
+
+    if (discussion.author.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Only the discussion owner can edit this post' });
+    }
+
+    const { title = '', content = '' } = req.body;
+    const cleanTitle = String(title || '').trim();
+    const cleanContent = String(content || '').trim();
+
+    if (!cleanTitle) {
+      return res.status(400).json({ success: false, message: 'Title cannot be empty' });
+    }
+
+    if (cleanTitle.length > TITLE_MAX_LENGTH) {
+      return res.status(400).json({ success: false, message: `Title must be ${TITLE_MAX_LENGTH} characters or less` });
+    }
+
+    if (!cleanContent) {
+      return res.status(400).json({ success: false, message: 'Message cannot be empty' });
+    }
+
+    if (cleanContent.length > MESSAGE_MAX_LENGTH) {
+      return res.status(400).json({ success: false, message: `Message must be ${MESSAGE_MAX_LENGTH} characters or less` });
+    }
+
+    discussion.title = cleanTitle;
+    discussion.content = cleanContent;
+    await discussion.save();
+
+    const updatedDiscussion = await Discussion.findById(req.params.id)
+      .populate('author', 'name role faculty year points')
+      .populate('replies.author', 'name role faculty year points');
+
+    res.json({
+      success: true,
+      message: 'Discussion updated successfully',
+      discussion: updatedDiscussion,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to update discussion' });
+  }
+};
+
+exports.deleteDiscussion = async (req, res) => {
+  try {
+    if (!canAccessDiscussions(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only logged-in students and admins can access discussions' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid discussion ID' });
+    }
+
+    const discussion = await Discussion.findById(req.params.id);
+    if (!discussion) {
+      return res.status(404).json({ success: false, message: 'Discussion not found' });
+    }
+
+    if (discussion.author.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Only the discussion owner can delete this post' });
+    }
+
+    await Discussion.findByIdAndDelete(req.params.id);
+
+    res.json({
+      success: true,
+      message: 'Discussion deleted successfully',
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to delete discussion' });
+  }
+};
+
+exports.deleteReply = async (req, res) => {
+  try {
+    if (!canAccessDiscussions(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only logged-in students and admins can access discussions' });
+    }
+
+    const { id, replyId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(replyId)) {
+      return res.status(400).json({ success: false, message: 'Invalid discussion or reply ID' });
+    }
+
+    const discussion = await Discussion.findById(id);
+    if (!discussion) {
+      return res.status(404).json({ success: false, message: 'Discussion not found' });
+    }
+
+    const reply = discussion.replies.id(replyId);
+    if (!reply) {
+      return res.status(404).json({ success: false, message: 'Reply not found' });
+    }
+
+    if (reply.author.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Only the reply author can delete this reply' });
+    }
+
+    discussion.replies.pull(replyId);
+    await discussion.save();
+
+    const updatedDiscussion = await Discussion.findById(id)
+      .populate('author', 'name role faculty year points')
+      .populate('replies.author', 'name role faculty year points');
+
+    res.json({
+      success: true,
+      message: 'Reply deleted successfully',
+      discussion: updatedDiscussion,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to delete reply' });
+  }
+};
