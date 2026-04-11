@@ -89,11 +89,10 @@ function VoiceRecorder({ onRecorded, disabled = false, compact = false }) {
       type="button"
       onClick={isRecording ? stopRecording : startRecording}
       disabled={disabled}
-      className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition-all duration-300 ${
-        isRecording
+      className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition-all duration-300 ${isRecording
           ? 'border-rose-300 bg-rose-50 text-rose-600 shadow-lg shadow-rose-500/20'
           : 'border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300 hover:bg-violet-100 hover:shadow-md'
-      } ${compact ? 'px-3 py-2 text-xs' : ''}`}
+        } ${compact ? 'px-3 py-2 text-xs' : ''}`}
     >
       {isRecording ? <MicOff size={compact ? 14 : 16} /> : <Mic size={compact ? 14 : 16} />}
       {isRecording ? 'Stop Recording' : compact ? 'Record Voice' : 'Record Voice Note'}
@@ -353,7 +352,7 @@ export default function DiscussionsPage() {
 
             {/* Animated gradient overlay */}
             <div className="absolute inset-0 bg-gradient-to-r from-violet-500/20 via-fuchsia-500/20 to-pink-500/20 animate-gradient" />
-            
+
             <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
               <div className="space-y-5">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 backdrop-blur-sm px-4 py-2 text-sm font-semibold text-white shadow-lg">
@@ -511,11 +510,10 @@ export default function DiscussionsPage() {
                     <button
                       type="submit"
                       disabled={!canSubmitDiscussion}
-                      className={`relative inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-4 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 overflow-hidden animate-gradient ${
-                        canSubmitDiscussion
+                      className={`relative inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-600 px-5 py-4 text-sm font-bold text-white shadow-xl shadow-fuchsia-500/30 overflow-hidden animate-gradient ${canSubmitDiscussion
                           ? 'transition-all hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-fuchsia-500/40'
                           : 'cursor-not-allowed blur-[1.5px] opacity-60'
-                      }`}
+                        }`}
                     >
                       <div className="absolute inset-0 animate-shimmer" />
                       <Send size={16} className="relative z-10" />
@@ -571,11 +569,10 @@ export default function DiscussionsPage() {
                         <div className="flex-1 space-y-4">
                           <div className="flex items-start gap-4">
                             <div
-                              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg ${
-                                discussion.author?.role === 'admin'
+                              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg ${discussion.author?.role === 'admin'
                                   ? 'bg-gradient-to-br from-amber-400 to-orange-500 shadow-amber-500/25'
                                   : 'bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 shadow-fuchsia-500/30'
-                              }`}
+                                }`}
                             >
                               {discussion.author?.role === 'admin' ? <Shield size={18} /> : <User size={18} />}
                             </div>
@@ -585,11 +582,10 @@ export default function DiscussionsPage() {
                                 <h2 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
                                   {discussion.title}
                                 </h2>
-                                <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${
-                                  discussion.author?.role === 'admin'
+                                <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${discussion.author?.role === 'admin'
                                     ? 'bg-amber-100 text-amber-700'
                                     : 'bg-violet-100 text-violet-600'
-                                }`}>
+                                  }`}>
                                   {discussion.author?.role || 'student'}
                                 </span>
                               </div>
@@ -650,11 +646,10 @@ export default function DiscussionsPage() {
                               <div key={reply._id} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-md hover:shadow-lg transition-shadow">
                                 <div className="mb-3 flex items-center gap-3">
                                   <div
-                                    className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md ${
-                                      reply.author?.role === 'admin'
+                                    className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md ${reply.author?.role === 'admin'
                                         ? 'bg-gradient-to-br from-amber-400 to-orange-500'
                                         : 'bg-gradient-to-br from-violet-500 to-fuchsia-500'
-                                    }`}
+                                      }`}
                                   >
                                     {reply.author?.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
                                   </div>

@@ -79,6 +79,32 @@ const notifyNewQandA = async ({
 };
 
 
+// Notify all users
+const notifyAllUsers = async ({
+  title,
+  message,
+  senderId,
+  type = 'system',
+  link = '',
+}) => {
+  try {
+    const users = await User.find({ _id: { $ne: senderId } }).select('_id name email');
+    if (!users.length) return;
+    const promises = users.map((user) =>
+      createNotification({
+        userId: user._id,
+        title,
+        message,
+        type,
+        link,
+      })
+    );
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('❌ Error notifying users:', error);
+  }
+};
+
 // Get notifications
 const getNotifications = async (req, res) => {
   try {
@@ -191,6 +217,7 @@ const markRead = async (req, res) => {
 
 module.exports = {
   notifyNewQandA,
+  notifyAllUsers,
   createNotification,
   getNotifications,
   markAllRead,

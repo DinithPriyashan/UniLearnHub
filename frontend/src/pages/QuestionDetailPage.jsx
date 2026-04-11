@@ -12,6 +12,7 @@ import {
   Trash2,
   Zap,
   AlertTriangle,
+  Download,
 } from 'lucide-react';
 
 export default function QuestionDetailPage() {
@@ -31,6 +32,7 @@ export default function QuestionDetailPage() {
   const [deletingQuestion, setDeletingQuestion] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [togglingUrgent, setTogglingUrgent] = useState(false);
+  const [previewImageUrl, setPreviewImageUrl] = useState('');
 
   useEffect(() => {
     fetchQuestion();
@@ -480,6 +482,7 @@ export default function QuestionDetailPage() {
   const typeConfig = getTypeConfig(question.questionType);
 
  return (
+  <>
   <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
     <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-lg shadow-violet-500/5 p-6 sm:p-8 space-y-5">
       <div className="flex gap-2 flex-wrap mb-2">
@@ -525,6 +528,20 @@ export default function QuestionDetailPage() {
       <p className="text-slate-600 leading-relaxed whitespace-pre-wrap text-[15px]">
         {question.content}
       </p>
+
+      {question.imageUrls && question.imageUrls.length > 0 && (
+        <div className="mt-4 grid grid-cols-2 gap-4 max-w-2xl">
+          {question.imageUrls.map((img, idx) => (
+            <img
+              key={idx}
+              src={img}
+              alt={`Question Attachment ${idx + 1}`}
+              onClick={() => setPreviewImageUrl(img)}
+              className="rounded-2xl w-full object-cover border border-slate-200 shadow-sm cursor-pointer hover:opacity-90 hover:scale-[1.01] transition-transform"
+            />
+          ))}
+        </div>
+      )}
 
       <div className="flex items-center gap-4 text-sm text-slate-500 flex-wrap py-2">
         <div className="flex items-center gap-2">
@@ -614,6 +631,7 @@ export default function QuestionDetailPage() {
             question.mcqOptions.map((option, index) => (
               <label
                 key={index}
+                onClick={() => setSelectedMcqOption(option.text)}
                 className={`flex items-center justify-between gap-4 border-2 rounded-2xl px-5 py-4 cursor-pointer transition-all duration-300 ${
                   selectedMcqOption === option.text
                     ? 'border-blue-400 bg-blue-50/50 shadow-sm'
@@ -672,6 +690,7 @@ export default function QuestionDetailPage() {
               return (
               <label
                 key={index}
+                onClick={() => handleToggleMultiOption(option.text)}
                 className={`flex items-center justify-between gap-4 border-2 rounded-2xl px-5 py-4 cursor-pointer transition-all duration-300 ${
                   isSelected
                     ? 'border-orange-400 bg-orange-50/50 shadow-sm'
@@ -895,5 +914,38 @@ export default function QuestionDetailPage() {
       </div>
     ) : null}
   </div>
+
+      {previewImageUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewImageUrl('')}
+        >
+          <div className="relative max-h-full max-w-6xl">
+            <a
+              href={previewImageUrl}
+              download={`question-image-${previewImageUrl.split('/').pop()}`}
+              target="_blank"
+              onClick={(event) => event.stopPropagation()}
+              className="absolute right-20 top-3 z-10 rounded-full bg-blue-600/80 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-600 flex items-center gap-2"
+            >
+              <Download size={16} /> Download
+            </a>
+            <button
+              type="button"
+              onClick={() => setPreviewImageUrl('')}
+              className="absolute right-3 top-3 z-10 rounded-full bg-black/60 px-3 py-2 text-sm font-semibold text-white transition hover:bg-black/80 flex items-center gap-2"
+            >
+              Close
+            </button>
+            <img
+              src={previewImageUrl}
+              alt="Full size attachment"
+              className="max-h-[90vh] max-w-full rounded-3xl object-contain shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
+  </>
 );
 }

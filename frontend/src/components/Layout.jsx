@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 export default function Layout() {
-  const { user, logout, cart } = useAuth();
+  const { user, logout, cart, notifications = [] } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -94,11 +94,15 @@ export default function Layout() {
     setProfileOpen(false);
   }, [location.pathname]);
 
+  const unreadResourcesCount = notifications.filter(n => !n.read && ['note', 'past_paper', 'mcq', 'study_guide', 'other', 'resource'].includes(n.type)).length;
+  const unreadQuestionsCount = notifications.filter(n => !n.read && ['question', 'urgent_question', 'answer'].includes(n.type)).length;
+  const unreadDiscussionsCount = notifications.filter(n => !n.read && ['discussion'].includes(n.type)).length;
+
   const navLinks = [
     { to: '/', label: 'Home', icon: Home },
-    { to: '/resources', label: 'Resources', icon: BookOpen },
-    { to: '/questions', label: 'Q&A', icon: MessageSquare },
-    { to: '/discussions', label: 'Discussions', icon: Users },
+    { to: '/resources', label: 'Resources', icon: BookOpen, count: unreadResourcesCount },
+    { to: '/questions', label: 'Q&A', icon: MessageSquare, count: unreadQuestionsCount },
+    { to: '/discussions', label: 'Discussions', icon: Users, count: unreadDiscussionsCount },
     { to: '/search', label: 'Search', icon: Search },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   ];
@@ -206,7 +210,7 @@ export default function Layout() {
               </Link>
 
               <div className="hidden md:flex items-center gap-1">
-                {navLinks.map(({ to, label, icon: Icon }) => (
+                {navLinks.map(({ to, label, icon: Icon, count }) => (
                   <Link
                     key={to}
                     to={to}
@@ -227,6 +231,11 @@ export default function Layout() {
                       className={`relative z-10 ${isActive(to) ? 'text-teal-400' : ''}`}
                     />
                     <span className="relative z-10">{label}</span>
+                    {count > 0 && (
+                      <span className="relative z-10 ml-0.5 mt-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-sm ring-2 ring-gray-900 leading-none">
+                        {count > 9 ? '9+' : count}
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>
@@ -450,7 +459,7 @@ export default function Layout() {
                   </div>
                 )}
 
-                {navLinks.map(({ to, label, icon: Icon }, idx) => (
+                {navLinks.map(({ to, label, icon: Icon, count }, idx) => (
                   <Link
                     key={to}
                     to={to}
@@ -464,6 +473,11 @@ export default function Layout() {
                   >
                     <Icon size={17} className={isActive(to) ? 'text-teal-400' : ''} />
                     {label}
+                    {count > 0 && (
+                      <span className="ml-2 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm leading-none">
+                        {count > 9 ? '9+' : count}
+                      </span>
+                    )}
                     {isActive(to) && (
                       <div className="ml-auto w-1.5 h-1.5 rounded-full bg-teal-400 shadow-sm shadow-teal-400/50" />
                     )}

@@ -6,7 +6,7 @@ import {
   MessageSquare, AlertCircle, Send, Sparkles, ArrowRight,
   HelpCircle, BookOpen, GraduationCap, ChevronDown, X,
   Lightbulb, Star, Award, TrendingUp,
-  Users, Target, Rocket
+  Users, Target, Rocket, Image as ImageIcon
 } from 'lucide-react';
 
 const faculties = [
@@ -230,6 +230,8 @@ export default function AskQuestionPage() {
   const [similar, setSimilar] = useState([]);
   const [pendingForm, setPendingForm] = useState(null);
   const [charCount, setCharCount] = useState(0);
+  const [images, setImages] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
 
   const [form, setForm] = useState({
     title: '',
@@ -317,6 +319,39 @@ export default function AskQuestionPage() {
     }));
   };
 
+  const handleImageChange = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    if (images.length + files.length >= 5) {
+      toast.error('You can only upload up to 4 images.');
+      return;
+    }
+
+    const validFiles = files.filter(file => {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`Image ${file.name} is larger than 10MB.`);
+        return false;
+      }
+      return true;
+    });
+
+    setImages(prev => [...prev, ...validFiles]);
+
+    validFiles.forEach(file => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreviews(prev => [...prev, reader.result]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const removeImage = (index) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+    setImagePreviews(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleOptionChange = (index, value) => {
     const updatedOptions = [...form.mcqOptions];
     updatedOptions[index] = value;
@@ -348,26 +383,32 @@ export default function AskQuestionPage() {
     setLoading(true);
 
     try {
-      const payload = {
-        title: form.title.trim(),
-        content: form.content.trim(),
-        module: form.module.trim(),
-        faculty: form.faculty,
-        year: form.year,
-        questionType: form.questionType,
-        mcqOptions:
-          form.questionType === 'mcq' ||
-          form.questionType === 'multiple_choice_question'
-            ? buildMcqOptionsPayload()
-            : [],
-        isUrgent: form.isUrgent,
-      };
+      const formData = new FormData();
+      formData.append('title', form.title.trim());
+      formData.append('content', form.content.trim());
+      formData.append('module', form.module.trim());
+      if (form.faculty) formData.append('faculty', form.faculty);
+      formData.append('year', form.year);
+      formData.append('questionType', form.questionType);
+      
+      const mcqOptions =
+        form.questionType === 'mcq' || form.questionType === 'multiple_choice_question'
+          ? buildMcqOptionsPayload()
+          : [];
+      formData.append('mcqOptions', JSON.stringify(mcqOptions));
+      formData.append('isUrgent', form.isUrgent);
 
-      const res = await axios.post('/api/questions', payload);
+      images.forEach(img => {
+        formData.append('images', img);
+      });
+
+      const res = await axios.post('/api/questions', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
 
       if (res.data.hasSimilar) {
         setSimilar(res.data.similar);
-        setPendingForm(payload);
+        setPendingForm(formData);
         setLoading(false);
         return;
       }
@@ -386,7 +427,9 @@ export default function AskQuestionPage() {
 
     setLoading(true);
     try {
-      const res = await axios.post('/api/questions/force', pendingForm);
+      const res = await axios.post('/api/questions/force', pendingForm, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
       toast.success(res.data.message || 'Question posted successfully');
       navigate(`/questions/${res.data.question._id}`);
     } catch (err) {
@@ -665,6 +708,39 @@ export default function AskQuestionPage() {
                       />
                       <p className="text-xs text-slate-400 pl-1">{form.content.trim().length}/30 minimum characters</p>
                       {errors.content && <p className="text-red-500 text-sm">{errors.content}</p>}
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-2 text-slate-700 text-sm font-bold">
+                        <ImageIcon size={14} className="text-violet-500" />
+                        Attach Image (Optional)
+                      </label>
+                      <div className="flex items-center justify-center w-full">
+                        <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-200 border-dashed rounded-2xl cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                          <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                            <ImageIcon className="w-8 h-8 mb-3 text-slate-400" />
+                            <p className="mb-2 text-sm text-slate-500"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                            <p className="text-xs text-slate-500">PNG, JPG, JPEG (MAX. 10MB)</p>
+                          </div>
+                          <input multiple type="file" className="hidden" accept="image/png, image/jpeg, image/jpg" onChange={handleImageChange} disabled={images.length >= 4} />
+                        </label>
+                      </div>
+                      {imagePreviews.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-4 mt-4">
+                          {imagePreviews.map((preview, idx) => (
+                            <div key={idx} className="relative inline-block mt-4">
+                              <img src={preview} alt={`Preview ${idx + 1}`} className="h-32 object-contain rounded-xl border border-slate-200" />
+                              <button
+                                type="button"
+                                onClick={() => removeImage(idx)}
+                                className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 shadow-md transition-colors"
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {(form.questionType === 'mcq' || form.questionType === 'multiple_choice_question') && (

@@ -305,9 +305,19 @@ exports.createQuestion = async (req, res) => {
       year,
       moduleTags,
       questionType,
-      mcqOptions,
       isUrgent,
     } = req.body;
+
+    let mcqOptions = req.body.mcqOptions;
+    if (typeof mcqOptions === 'string') {
+      try {
+        mcqOptions = JSON.parse(mcqOptions);
+      } catch (e) {
+        mcqOptions = [];
+      }
+    }
+
+    const imageUrls = req.files ? req.files.map(f => `/uploads/${f.filename}`) : [];
 
     const validationError = validateQuestionPayload({
       title,
@@ -342,12 +352,13 @@ exports.createQuestion = async (req, res) => {
     const question = await Question.create({
       title: title.trim(),
       content: content.trim(),
+      imageUrls,
       module: module.trim().toUpperCase(),
       faculty: faculty ? faculty.trim() : '',
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
       questionType,
-      isUrgent: Boolean(isUrgent),
+      isUrgent: isUrgent === 'true' || isUrgent === true,
       mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),
@@ -417,9 +428,19 @@ exports.forceCreateQuestion = async (req, res) => {
       year,
       moduleTags,
       questionType,
-      mcqOptions,
       isUrgent,
     } = req.body;
+
+    let mcqOptions = req.body.mcqOptions;
+    if (typeof mcqOptions === 'string') {
+      try {
+        mcqOptions = JSON.parse(mcqOptions);
+      } catch (e) {
+        mcqOptions = [];
+      }
+    }
+
+    const imageUrls = req.files ? req.files.map(f => `/uploads/${f.filename}`) : [];
 
     const validationError = validateQuestionPayload({
       title,
@@ -456,12 +477,13 @@ exports.forceCreateQuestion = async (req, res) => {
     const question = await Question.create({
       title: title.trim(),
       content: content.trim(),
+      imageUrls,
       module: module.trim().toUpperCase(),
       faculty: faculty ? faculty.trim() : '',
       year: year ? Number(year) : undefined,
       moduleTags: Array.isArray(moduleTags) ? moduleTags : [],
       questionType,
-      isUrgent: Boolean(isUrgent),
+      isUrgent: isUrgent === 'true' || isUrgent === true,
       mcqOptions: cleanOptions,
       author: req.user._id,
       similarQuestions: similar.map((q) => q._id),

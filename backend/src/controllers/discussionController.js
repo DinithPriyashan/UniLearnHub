@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Discussion = require('../models/Discussion');
 const User = require('../models/User');
-const { createNotification } = require('./notificationController');
+const { createNotification, notifyAllUsers } = require('./notificationController');
 
 const canAccessDiscussions = (user) => ['student', 'admin'].includes(user?.role);
 const TITLE_MAX_LENGTH = 120;
@@ -95,6 +95,14 @@ exports.createDiscussion = async (req, res) => {
       link: `/discussions`,
     });
 
+    await notifyAllUsers({
+      title: 'New Discussion Started',
+      message: `${req.user.name || 'A user'} started a new discussion: "${cleanTitle}".`,
+      senderId: req.user._id,
+      type: 'discussion',
+      link: '/discussions',
+    });
+
     res.status(201).json({
       success: true,
       message: 'Discussion created successfully',
@@ -162,7 +170,7 @@ exports.replyToDiscussion = async (req, res) => {
        await createNotification({
          userId: discussion.author,
          title: 'New Discussion Reply',
-         message: `${req.user.name || 'A user'} commented on your discussion.`,
+         message: `${req.user.name || 'A user'} joined and replied to your discussion.`,
          type: 'answer',
          link: `/discussions`,
        });

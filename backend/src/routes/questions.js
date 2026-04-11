@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
+const { upload, handleUploadError } = require('../middleware/upload');
 
 const {
   getQuestions,
@@ -19,11 +20,11 @@ const {
 } = require('../controllers/questionController');
 
 // /force must come before /:id
-router.post('/force', protect, forceCreateQuestion);
+router.post('/force', protect, upload.array('images', 4), handleUploadError, forceCreateQuestion);
 
 router.get('/', getQuestions);
 router.get('/:id', getQuestion);
-router.post('/', protect, createQuestion);
+router.post('/', protect, upload.array('images', 4), handleUploadError, createQuestion);
 
 router.delete('/:id', protect, deleteQuestion);
 
