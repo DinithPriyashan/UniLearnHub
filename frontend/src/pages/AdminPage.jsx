@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import {
@@ -659,7 +659,11 @@ function EditResourceModal({ resource, onClose, onSave }) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export default function AdminPage() {
-  const [tab, setTab] = useState('dashboard');
+  const location = useLocation();
+  const initialTab = ['dashboard', 'all-resources', 'pending', 'questions', 'users'].includes(location.state?.tab)
+    ? location.state.tab
+    : 'dashboard';
+  const [tab, setTab] = useState(initialTab);
 
   // per-tab data
   const [allResources,       setAllResources]       = useState([]);
@@ -707,6 +711,12 @@ export default function AdminPage() {
       })
       .finally(() => setLoading(false));
   }, [tab]);
+
+  useEffect(() => {
+    if (['dashboard', 'all-resources', 'pending', 'questions', 'users'].includes(location.state?.tab)) {
+      setTab(location.state.tab);
+    }
+  }, [location.state]);
 
   // ── resource actions ──────────────────────────────────────────────────────
   const updateResourceStatus = async (id, status) => {
@@ -1190,6 +1200,7 @@ export default function AdminPage() {
                                   <div>
                                     <Link
                                       to={`/questions/${q._id}`}
+                                      state={{ fromAdminReportedQuestions: true, returnTab: 'questions' }}
                                       className="group inline-flex items-center gap-2 font-display font-bold text-green-900 leading-snug transition-colors hover:text-rose-600"
                                     >
                                       <span>{q.title || 'Untitled question'}</span>
@@ -1216,6 +1227,7 @@ export default function AdminPage() {
                               <div className="flex gap-2 shrink-0">
                                 <Link
                                   to={`/questions/${q._id}`}
+                                  state={{ fromAdminReportedQuestions: true, returnTab: 'questions' }}
                                   className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border-2 border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 hover:-translate-y-0.5 transition-all duration-300"
                                 >
                                   <Eye size={14} /> View

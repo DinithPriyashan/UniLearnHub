@@ -1,6 +1,6 @@
 // QuestionDetailPage.jsx
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -12,12 +12,15 @@ import {
   Trash2,
   Zap,
   AlertTriangle,
+  ArrowLeft,
 } from 'lucide-react';
 
 export default function QuestionDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const openedFromAdminReportedQuestions = location.state?.fromAdminReportedQuestions;
 
   const [question, setQuestion] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -479,8 +482,19 @@ export default function QuestionDetailPage() {
   };
   const typeConfig = getTypeConfig(question.questionType);
 
- return (
+return (
   <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    {openedFromAdminReportedQuestions && (
+      <Link
+        to="/admin"
+        state={{ tab: location.state?.returnTab || 'questions' }}
+        className="inline-flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800 shadow-sm transition hover:border-amber-300 hover:bg-amber-100"
+      >
+        <ArrowLeft size={16} />
+        Back to Reported Questions
+      </Link>
+    )}
+
     <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-slate-200/60 shadow-lg shadow-violet-500/5 p-6 sm:p-8 space-y-5">
       <div className="flex gap-2 flex-wrap mb-2">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-violet-50 to-fuchsia-50 text-violet-700 border border-violet-200/60 shadow-sm text-xs font-bold">
