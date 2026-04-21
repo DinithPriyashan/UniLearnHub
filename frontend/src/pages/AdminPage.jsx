@@ -47,6 +47,23 @@ const RESOURCE_STATUS = [
   { value: 'rejected', label: 'Rejected' },
 ];
 
+const USER_INACTIVE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+
+const getUserLastActiveDate = (user) => {
+  const value = user.lastActiveAt || user.updatedAt || user.createdAt;
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+};
+
+const isUserDisplayActive = (user) => {
+  const lastActiveDate = getUserLastActiveDate(user);
+  return Boolean(
+    user.isActive &&
+    lastActiveDate &&
+    Date.now() - lastActiveDate.getTime() <= USER_INACTIVE_AFTER_MS
+  );
+};
+
 // ═══════════════════════════════════════════════════════════════════════════
 // ANIMATION COMPONENTS
 // ═══════════════════════════════════════════════════════════════════════════
@@ -761,12 +778,13 @@ export default function AdminPage() {
   const exportUsers = () => {
     if (!users.length) { toast.error('No users to export'); return; }
     const rows = [
-      ['Name','Email','Username','Status','Role','Faculty','Year','Points','Joined'],
+      ['Name','Email','Username','Status','Role','Faculty','Year','Points','Joined','Last Active'],
       ...users.map(u => [
         u.name || '', u.email || '', u.email?.split('@')[0] || '',
-        u.isActive ? 'Active' : 'Inactive', u.role || '',
+        isUserDisplayActive(u) ? 'Active' : 'Inactive', u.role || '',
         u.faculty || '', u.year || '', u.points || 0,
         new Date(u.createdAt).toLocaleDateString(),
+        getUserLastActiveDate(u)?.toLocaleString() || '',
       ]),
     ];
     const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -809,7 +827,7 @@ export default function AdminPage() {
       return !q || [u.name, u.email, u.faculty].some(f => f?.toLowerCase().includes(q));
     })
     .filter(u => userRoleFilter   === 'all' || u.role === userRoleFilter)
-    .filter(u => userStatusFilter === 'all' || (userStatusFilter === 'active' ? u.isActive : !u.isActive))
+    .filter(u => userStatusFilter === 'all' || (userStatusFilter === 'active' ? isUserDisplayActive(u) : !isUserDisplayActive(u)))
     .filter(u => {
       if (userDateFilter === 'all') return true;
       const ms = { '30d': 30, '365d': 365 }[userDateFilter] * 86400000;
@@ -818,7 +836,7 @@ export default function AdminPage() {
 
   const userSummary = {
     total:  users.length,
-    active: users.filter(u => u.isActive).length,
+    active: users.filter(isUserDisplayActive).length,
     admins: users.filter(u => u.role === 'admin').length,
   };
 
@@ -1303,7 +1321,11 @@ export default function AdminPage() {
                           <div>Last Active</div><div className="text-right">Actions</div>
                         </div>
 
-                        {paginatedUsers.map((u, idx) => (
+                        {paginatedUsers.map((u, idx) => {
+                          const displayActive = isUserDisplayActive(u);
+                          const lastActiveDate = getUserLastActiveDate(u);
+
+                          return (
                           <div key={u._id}
                             className={`grid grid-cols-[2fr_2.2fr_1.3fr_1.1fr_1.1fr_1.5fr_1.3fr_1.1fr]
                               gap-4 items-center px-6 py-4 text-sm text-slate-600 hover:bg-slate-50 transition ${
@@ -1329,9 +1351,9 @@ export default function AdminPage() {
                             <div className="truncate text-slate-500">{u.email?.split('@')[0]}</div>
                             <div>
                               <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                                u.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                                displayActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
                               }`}>
-                                {u.isActive ? 'Active' : 'Inactive'}
+                                {displayActive ? 'Active' : 'Inactive'}
                               </span>
                             </div>
                             <div>
@@ -1343,7 +1365,7 @@ export default function AdminPage() {
                               </select>
                             </div>
                             <div className="text-xs">{fmt.date(u.createdAt)}</div>
-                            <div className="text-xs">{fmt.relative(u.updatedAt || u.createdAt)}</div>
+                            <div className="text-xs">{lastActiveDate ? fmt.relative(lastActiveDate) : '-'}</div>
                             <div className="flex justify-end">
                               <button onClick={() => toggleUser(u._id)}
                                 className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
@@ -1355,7 +1377,8 @@ export default function AdminPage() {
                               </button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
 
