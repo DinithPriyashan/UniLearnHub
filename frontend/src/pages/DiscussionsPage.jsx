@@ -113,12 +113,12 @@ function MediaPreview({ imageUrl, audioUrl, onImageClick }) {
         <button
           type="button"
           onClick={() => onImageClick?.(imageUrl)}
-          className="block w-full overflow-hidden rounded-2xl border border-violet-200 shadow-lg shadow-violet-500/10 transition-transform hover:scale-[1.01]"
+          className="block w-full max-w-xl overflow-hidden rounded-2xl border border-violet-200 shadow-lg shadow-violet-500/10 transition-transform hover:scale-[1.01]"
         >
           <img
             src={imageUrl}
             alt="Discussion attachment"
-            className="max-h-80 w-full object-cover"
+            className="max-h-56 w-full object-cover"
           />
         </button>
       )}
