@@ -33,6 +33,7 @@ const userSchema = new mongoose.Schema({
   purchasedResources: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Resource' }],
   avatar:             { type: String, default: '' },
   isActive:           { type: Boolean, default: true },
+  lastActiveAt:        { type: Date, default: Date.now },
 }, { timestamps: true });
 
 userSchema.pre('save', async function (next) {

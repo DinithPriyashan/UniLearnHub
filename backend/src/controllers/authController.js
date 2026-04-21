@@ -56,6 +56,9 @@ exports.login = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Account has been disabled' });
     }
 
+    user.lastActiveAt = new Date();
+    await user.save();
+
     const token = signToken(user._id);
     res.json({ success: true, token, user: safeUser(user) });
   } catch (err) {

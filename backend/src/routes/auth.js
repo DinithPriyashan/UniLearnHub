@@ -57,6 +57,9 @@ router.post('/login', async (req, res) => {
     if (!user.isActive)
       return res.status(403).json({ success: false, message: 'Account disabled' });
 
+    user.lastActiveAt = new Date();
+    await user.save();
+
     const token = signToken(user._id);
     res.json({
       success: true,
