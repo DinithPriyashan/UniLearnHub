@@ -773,7 +773,7 @@ export default function CartPage() {
                         <div className="absolute inset-0"
                           style={{
                             background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)',
-                            backgroundSize: '200% 200%',
+                            backgroundSize: '200% 100%',
                             animation: 'shimmer 3s infinite',
                           }}
                         />
