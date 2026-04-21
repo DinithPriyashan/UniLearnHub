@@ -1164,7 +1164,7 @@ export default function AdminPage() {
               <FadeIn>
                 <div className="flex items-center gap-2">
                   <AlertTriangle size={16} className="text-rose-500" />
-                  <h2 className="font-bold text-green-900">Reported Questions</h2>
+                  <h2 className="text-xl font-bold text-violet-950">Reported Questions</h2>
                   {reportedQuestions.length > 0 && (
                     <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">
                       {reportedQuestions.length}
@@ -1188,38 +1188,38 @@ export default function AdminPage() {
 
                     return (
                       <FadeIn key={q._id} delay={idx * 70}>
-                        <div className="bg-white rounded-2xl border border-green-100 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
-                          <div className="h-1 w-full bg-gradient-to-r from-rose-400 to-pink-500" />
+                        <div className="overflow-hidden rounded-[1.5rem] border border-violet-200 bg-white shadow-lg shadow-violet-500/10 transition-all duration-300 hover:shadow-xl hover:shadow-fuchsia-500/15">
+                          <div className="h-1 w-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500" />
                           <div className="p-5">
                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                               <div className="flex-1 space-y-3">
                                 <div className="flex items-start gap-3">
-                                  <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center shrink-0">
-                                    <MessageSquare size={18} className="text-rose-500" />
+                                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25">
+                                    <MessageSquare size={18} />
                                   </div>
                                   <div>
                                     <Link
                                       to={`/questions/${q._id}`}
                                       state={{ fromAdminReportedQuestions: true, returnTab: 'questions' }}
-                                      className="group inline-flex items-center gap-2 font-display font-bold text-green-900 leading-snug transition-colors hover:text-rose-600"
+                                      className="group inline-flex items-center gap-2 text-lg font-bold leading-snug text-violet-950 transition-colors hover:text-fuchsia-700"
                                     >
                                       <span>{q.title || 'Untitled question'}</span>
                                       <Eye size={15} className="opacity-60 transition group-hover:opacity-100" />
                                     </Link>
                                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                                      <span className="text-xs text-green-500">by {q.author?.name || 'Unknown user'}</span>
-                                      <span className="w-1 h-1 rounded-full bg-green-300" />
+                                      <span className="text-sm font-semibold text-slate-600">by {q.author?.name || 'Unknown user'}</span>
+                                      <span className="h-1 w-1 rounded-full bg-violet-300" />
                                       <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
                                         <AlertTriangle size={9}/> {q.reports?.length || 0} reports
                                       </span>
-                                      <span className="text-xs text-green-500">{uniqueCount} unique reporters</span>
+                                      <span className="text-sm text-slate-600">{uniqueCount} unique reporters</span>
                                     </div>
                                   </div>
                                 </div>
-                                <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
-                                  <p className="text-xs font-semibold text-rose-700 mb-1">Latest report</p>
-                                  <p className="text-sm text-green-700 whitespace-pre-wrap">{latest?.reason || 'No reason provided'}</p>
-                                  <p className="text-xs text-green-400 mt-2">
+                                <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
+                                  <p className="mb-1 text-sm font-bold text-violet-900">Latest report</p>
+                                  <p className="whitespace-pre-wrap text-base leading-7 text-slate-800">{latest?.reason || 'No reason provided'}</p>
+                                  <p className="mt-2 text-sm text-slate-600">
                                     by {latest?.user?.name || 'Unknown'} — {fmt.dateTime(latest?.createdAt)}
                                   </p>
                                 </div>
