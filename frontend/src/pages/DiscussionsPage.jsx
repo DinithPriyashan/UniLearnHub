@@ -509,7 +509,7 @@ export default function DiscussionsPage() {
                     <h2 className="font-display text-xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
                       Start A Discussion
                     </h2>
-                    <p className="text-sm text-violet-500">Students can open a new help thread here.</p>
+                    <p className="text-base text-slate-700">Students can open a new help thread here.</p>
                   </div>
                 </div>
 
@@ -523,42 +523,42 @@ export default function DiscussionsPage() {
                   <form className="space-y-4" onSubmit={handleCreateDiscussion}>
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-3">
-                        <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
+                        <label className="text-sm font-bold uppercase tracking-[0.18em] text-violet-800">
                           Title
                         </label>
-                        <span className="text-xs font-medium text-violet-500">
+                        <span className="text-sm font-semibold text-slate-600">
                           {threadForm.title.length}/{DISCUSSION_TITLE_MAX_LENGTH}
                         </span>
                       </div>
                       <input
-                        className="w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
+                        className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-500 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
                         placeholder="Example: Can someone explain this integration step?"
                         value={threadForm.title}
                         maxLength={DISCUSSION_TITLE_MAX_LENGTH}
                         onChange={(e) => setThreadForm((prev) => ({ ...prev, title: e.target.value }))}
                       />
-                      <p className="text-xs text-violet-500">
+                      <p className="text-sm text-slate-600">
                         Title is required. Maximum {DISCUSSION_TITLE_MAX_LENGTH} characters.
                       </p>
                     </div>
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-3">
-                        <label className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">
+                        <label className="text-sm font-bold uppercase tracking-[0.18em] text-violet-800">
                           Message
                         </label>
-                        <span className="text-xs font-medium text-violet-500">
+                        <span className="text-sm font-semibold text-slate-600">
                           {threadForm.content.length}/{DISCUSSION_MESSAGE_MAX_LENGTH}
                         </span>
                       </div>
                       <textarea
-                        className="min-h-[150px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
+                        className="min-h-[150px] w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-base leading-7 text-slate-900 placeholder:text-slate-500 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
                         placeholder="Add context, what you tried, or what part is confusing."
                         value={threadForm.content}
                         maxLength={DISCUSSION_MESSAGE_MAX_LENGTH}
                         onChange={(e) => setThreadForm((prev) => ({ ...prev, content: e.target.value }))}
                       />
-                      <p className="text-xs text-violet-500">
+                      <p className="text-sm text-slate-600">
                         Message is required. Maximum {DISCUSSION_MESSAGE_MAX_LENGTH} characters.
                       </p>
                     </div>
@@ -648,10 +648,10 @@ export default function DiscussionsPage() {
                   <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-100 to-fuchsia-100 text-violet-500 shadow-lg shadow-violet-500/20">
                     <MessagesSquare size={34} />
                   </div>
-                  <h3 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                    <h3 className="font-display text-2xl font-bold text-violet-950">
                     No discussions yet
                   </h3>
-                  <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-violet-500">
+                  <p className="mx-auto mt-2 max-w-xl text-base leading-7 text-slate-700">
                     Start the first thread with a typed question, a snapped photo, or a voice note and let the community help.
                   </p>
                 </div>
@@ -682,7 +682,7 @@ export default function DiscussionsPage() {
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <h2 className="font-display text-2xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+                                  <h2 className="font-display text-3xl font-bold text-violet-950">
                                     {discussion.title}
                                   </h2>
                                   <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${
@@ -726,8 +726,8 @@ export default function DiscussionsPage() {
                                   </div>
                                 )}
                               </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-violet-500">
-                                <span className="font-semibold text-violet-700">
+                              <div className="mt-2 flex flex-wrap items-center gap-3 text-base text-slate-600">
+                                <span className="font-bold text-violet-900">
                                   {discussion.author?.name || 'Anonymous'}
                                 </span>
                                 <span className="inline-flex items-center gap-1">
@@ -769,7 +769,7 @@ export default function DiscussionsPage() {
                               </div>
                             </div>
                           ) : discussion.content ? (
-                            <p className="whitespace-pre-wrap text-[15px] leading-7 text-violet-700">
+                            <p className="whitespace-pre-wrap text-lg leading-8 text-slate-800">
                               {discussion.content}
                             </p>
                           ) : null}
@@ -785,7 +785,7 @@ export default function DiscussionsPage() {
                       {/* Replies Section */}
                       <div className="mt-6 rounded-[1.5rem] border border-violet-200 bg-gradient-to-br from-violet-50/50 to-fuchsia-50/30 p-4">
                         <div className="mb-4 flex items-center justify-between gap-3">
-                          <h3 className="font-display text-lg font-bold bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
+                          <h3 className="font-display text-xl font-bold text-violet-950">
                             Replies
                           </h3>
                           {canReply && (
@@ -801,7 +801,7 @@ export default function DiscussionsPage() {
 
                         <div className="space-y-3">
                           {(discussion.replies || []).length === 0 ? (
-                            <div className="rounded-2xl border-2 border-dashed border-violet-200 bg-white px-4 py-5 text-sm text-violet-500">
+                            <div className="rounded-2xl border-2 border-dashed border-violet-200 bg-white px-4 py-5 text-base text-slate-700">
                               No replies yet. Be the first to help.
                             </div>
                           ) : (
@@ -821,10 +821,10 @@ export default function DiscussionsPage() {
                                       {reply.author?.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
                                     </div>
                                     <div>
-                                      <div className="text-sm font-semibold text-violet-800">
+                                      <div className="text-base font-bold text-violet-950">
                                         {reply.author?.name || 'Anonymous'}
                                       </div>
-                                      <div className="text-xs text-violet-500">{formatDate(reply.createdAt)}</div>
+                                      <div className="text-sm text-slate-600">{formatDate(reply.createdAt)}</div>
                                     </div>
                                   </div>
                                   {isReplyOwner && (
@@ -841,7 +841,7 @@ export default function DiscussionsPage() {
                                 </div>
 
                                 {reply.content && (
-                                  <p className="mb-3 whitespace-pre-wrap text-sm leading-6 text-violet-700">
+                                  <p className="mb-3 whitespace-pre-wrap text-base leading-7 text-slate-800">
                                     {reply.content}
                                   </p>
                                 )}
@@ -861,13 +861,13 @@ export default function DiscussionsPage() {
                         {canReply && openReplyId === discussion._id && (
                           <div className="mt-4 space-y-4 rounded-[1.5rem] border-2 border-fuchsia-200 bg-white p-4 shadow-lg">
                             <textarea
-                              className="min-h-[120px] w-full rounded-2xl border-2 border-violet-200 bg-violet-50/50 px-4 py-3 text-sm text-violet-900 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
+                              className="min-h-[120px] w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-base leading-7 text-slate-900 placeholder:text-slate-500 outline-none transition-all focus:border-fuchsia-400 focus:bg-white focus:ring-4 focus:ring-fuchsia-100"
                               placeholder="Write a helpful reply, attach a corrected photo, or send a voice explanation."
                               value={replyForm.content}
                               maxLength={DISCUSSION_MESSAGE_MAX_LENGTH}
                               onChange={(e) => setReplyField(discussion._id, 'content', e.target.value)}
                             />
-                            <div className="flex items-center justify-between gap-3 text-xs text-violet-500">
+                            <div className="flex items-center justify-between gap-3 text-sm text-slate-600">
                               <span>Text is optional if you attach a photo or voice note.</span>
                               <span>{replyForm.content.length}/{DISCUSSION_MESSAGE_MAX_LENGTH}</span>
                             </div>
