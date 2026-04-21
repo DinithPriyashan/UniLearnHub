@@ -6,7 +6,7 @@ import {
   Shield, Users, BookOpen, MessageSquare, CheckCircle,
   XCircle, BarChart2, Star, Trash2, Sparkles,
   DollarSign, Clock, FileText, AlertTriangle,
-  Download, Lock, Activity,
+  Download, Lock, Activity, ArrowLeft,
   Search, CalendarDays, ChevronDown, Edit, Eye, // Added Eye here
 } from 'lucide-react';
 import {
@@ -775,6 +775,14 @@ export default function AdminPage() {
     } catch { toast.error('Role update failed'); }
   };
 
+  const resetUserFilters = () => {
+    setSearchUser('');
+    setUserRoleFilter('all');
+    setUserStatusFilter('all');
+    setUserDateFilter('all');
+    setUserPage(1);
+  };
+
   const exportUsers = () => {
     if (!users.length) { toast.error('No users to export'); return; }
     const rows = [
@@ -1269,7 +1277,25 @@ export default function AdminPage() {
                   <div key={i} className="rounded-3xl border border-slate-200 bg-white p-4 animate-pulse h-20"/>
                 ))}</div>
               ) : filteredUsers.length === 0 ? (
-                <EmptyState icon={Users} title="No users found" description="Try changing the search or filters." />
+                <FadeIn delay={100}>
+                  <div className="rounded-[2rem] border border-slate-200 bg-white px-6 py-14 text-center shadow-xl">
+                    <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-300">
+                      <Users size={36} />
+                    </div>
+                    <h3 className="text-xl font-bold text-green-800">No users found</h3>
+                    <p className="mx-auto mt-3 max-w-sm text-sm text-green-600">
+                      Try changing the search or filters.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetUserFilters}
+                      className="mt-6 inline-flex items-center gap-2 rounded-full bg-slate-800 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700"
+                    >
+                      <ArrowLeft size={16} />
+                      Back to User Management
+                    </button>
+                  </div>
+                </FadeIn>
               ) : (
                 <FadeIn delay={100}>
                   <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-xl">
