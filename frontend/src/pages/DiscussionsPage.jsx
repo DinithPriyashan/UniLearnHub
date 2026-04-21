@@ -118,7 +118,7 @@ function MediaPreview({ imageUrl, audioUrl, onImageClick }) {
           <img
             src={imageUrl}
             alt="Discussion attachment"
-            className="max-h-56 w-full object-cover"
+            className="max-h-56 w-full object-cover object-top"
           />
         </button>
       )}
