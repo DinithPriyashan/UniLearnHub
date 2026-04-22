@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const path = require('path');
+const fs = require('fs/promises');
 const Discussion = require('../models/Discussion');
 const User = require('../models/User');
 const { createNotification } = require('./notificationController');
@@ -8,6 +10,24 @@ const TITLE_MAX_LENGTH = 120;
 const MESSAGE_MAX_LENGTH = 1000;
 
 const fileUrlFromUpload = (file) => (file ? `/uploads/discussions/${file.filename}` : '');
+const discussionUploadRoot = path.resolve(__dirname, '../../uploads/discussions');
+
+const deleteDiscussionUpload = async (fileUrl) => {
+  if (!fileUrl || !fileUrl.startsWith('/uploads/discussions/')) return;
+
+  const relativePath = fileUrl.replace(/^\/uploads\/discussions\//, '');
+  const absolutePath = path.resolve(discussionUploadRoot, relativePath);
+
+  if (!absolutePath.startsWith(`${discussionUploadRoot}${path.sep}`)) return;
+
+  try {
+    await fs.unlink(absolutePath);
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      console.warn('Failed to delete discussion upload:', err.message);
+    }
+  }
+};
 
 const ensureContentOrAttachment = (content, imageUrl, audioUrl, fieldName) => {
   const cleanContent = String(content || '').trim();
@@ -175,5 +195,35 @@ exports.replyToDiscussion = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message || 'Failed to add reply' });
+  }
+};
+
+exports.deleteDiscussion = async (req, res) => {
+  try {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Admin access required' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid discussion ID' });
+    }
+
+    const discussion = await Discussion.findById(req.params.id);
+    if (!discussion) {
+      return res.status(404).json({ success: false, message: 'Discussion not found' });
+    }
+
+    const uploads = [
+      discussion.imageUrl,
+      discussion.audioUrl,
+      ...(discussion.replies || []).flatMap((reply) => [reply.imageUrl, reply.audioUrl]),
+    ].filter(Boolean);
+
+    await Discussion.findByIdAndDelete(req.params.id);
+    await Promise.all(uploads.map(deleteDiscussionUpload));
+
+    res.json({ success: true, message: 'Discussion deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to delete discussion' });
   }
 };

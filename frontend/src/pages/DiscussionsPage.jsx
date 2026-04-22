@@ -16,6 +16,7 @@ import {
   Volume2,
   PlusCircle,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 
 const DISCUSSION_TITLE_MAX_LENGTH = 120;
@@ -151,6 +152,7 @@ export default function DiscussionsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [replyingId, setReplyingId] = useState('');
+  const [deletingDiscussionId, setDeletingDiscussionId] = useState('');
   const [openReplyId, setOpenReplyId] = useState('');
   const [previewImageUrl, setPreviewImageUrl] = useState('');
 
@@ -166,6 +168,7 @@ export default function DiscussionsPage() {
   const canAccessDiscussions = ['student', 'admin'].includes(user?.role);
   const canCreateThread = user?.role === 'student';
   const canReply = canAccessDiscussions;
+  const canDeleteDiscussions = user?.role === 'admin';
   const canSubmitDiscussion = canCreateThread && !!threadForm.image && !submitting;
 
   const discussionCountLabel = useMemo(
@@ -318,6 +321,33 @@ export default function DiscussionsPage() {
       toast.error(error?.response?.data?.message || 'Failed to send reply');
     } finally {
       setReplyingId('');
+    }
+  };
+
+  const handleDeleteDiscussion = async (discussionId) => {
+    if (!canDeleteDiscussions) {
+      toast.error('Only admins can delete discussions');
+      return;
+    }
+
+    if (!window.confirm('Delete this discussion and its uploaded attachments permanently?')) return;
+
+    setDeletingDiscussionId(discussionId);
+    try {
+      const res = await axios.delete(`/api/discussions/${discussionId}`);
+      setDiscussions((prev) => prev.filter((discussion) => discussion._id !== discussionId));
+      setReplyForms((prev) => {
+        const next = { ...prev };
+        delete next[discussionId];
+        return next;
+      });
+      if (openReplyId === discussionId) setOpenReplyId('');
+      toast.success(res.data.message || 'Discussion deleted');
+    } catch (error) {
+      console.error(error);
+      toast.error(error?.response?.data?.message || 'Failed to delete discussion');
+    } finally {
+      setDeletingDiscussionId('');
     }
   };
 
@@ -621,6 +651,18 @@ export default function DiscussionsPage() {
                             onImageClick={setPreviewImageUrl}
                           />
                         </div>
+                        {canDeleteDiscussions && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDiscussion(discussion._id)}
+                            disabled={deletingDiscussionId === discussion._id}
+                            title="Delete discussion"
+                            className="inline-flex shrink-0 items-center gap-2 rounded-2xl border-2 border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-600 transition-all hover:border-rose-300 hover:bg-rose-50 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <Trash2 size={15} />
+                            {deletingDiscussionId === discussion._id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        )}
                       </div>
 
                       {/* Replies Section */}
